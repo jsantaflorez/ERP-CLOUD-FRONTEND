@@ -9,6 +9,7 @@ import {
 import { useFormKeyboard, ROW_KBD, rowNavKeyDown, FORM_HINTS, DISCARD_MESSAGE } from "../ui/keyboard";
 import api from "../../services/api"; // Centralized Axios instance configured for multi-tenancy
 import { useAuth } from "../../context/AuthContext";
+import { P } from "../../utils/permissions";
 import { getApiErrorMessage } from "../../constants/apiErrors";
 
 const initialForm = {
@@ -51,7 +52,7 @@ function DocumentTypePage({ language = "es" }) {
   // Resolve active multi-tenant identifier from AuthContext (reactive —
   // updates automatically if switchCompany() runs), instead of reading
   // localStorage directly, which wouldn't trigger a re-render.
-  const { session } = useAuth();
+  const { session, can } = useAuth();
   const activeTenantId = session.companyName || session.companyId;
 
   const t = {
@@ -471,9 +472,12 @@ function DocumentTypePage({ language = "es" }) {
                         onDeactivate={() => handleDeactivate(item.id)}
                         onActivate={() => handleActivate(item.id)}
                       >
+                        {/* B2 (2026-11-26): ajustar el consecutivo exige DOCUMENT_TYPE_RESET. */}
+                        {can(P.DOCUMENT_TYPE_RESET) && (
                         <Button variant="ghost" size="xs" onClick={() => openAdjustPanel(item)}>
                           {t.adjustConsecutive}
                         </Button>
+                        )}
                       </RowActions>
                     </td>
                   </tr>

@@ -14,6 +14,7 @@ import ListPager from "../ui/ListPager";
 import { usePaging } from "../ui/usePaging";
 import api from "../../services/api"; // Centralized Axios instance with multi-tenancy context
 import { useAuth } from "../../context/AuthContext";
+import { P } from "../../utils/permissions";
 import { getApiErrorMessage, API_ERROR_LABELS } from "../../constants/apiErrors";
 import { downloadCsv, downloadIssuesCsv } from "../../utils/downloadIssuesCsv";
 import {
@@ -378,7 +379,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
   // Resolve active multi-tenant identifier from AuthContext (reactive —
   // updates automatically if switchCompany() runs), instead of reading
   // localStorage directly, which wouldn't trigger a re-render.
-  const { session } = useAuth();
+  const { session, can } = useAuth();
   const activeTenantId = session.companyName || session.companyId;
 
   const t = {
@@ -2201,6 +2202,8 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
               ? `${t.importPucCurrentTemplateLabel}${chartTemplate === "COMERCIAL" ? t.importPucComercial : t.importPucSolidario}`
               : t.importPucNoTemplateYet}
           </p>
+          {/* B2 (2026-11-26): importar el PUC exige IMPORT_RUN (perfil Administrador). */}
+          {can(P.IMPORT_RUN) && (
           <div className="flex flex-wrap items-center gap-4">
             {/* FIX (2026-10-30): template choice moved into the modal
                 itself (see showImportModal below) so it's always explicit,
@@ -2241,6 +2244,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
               {t.siewinOpenLink}
             </button>
           </div>
+          )}
         </div>
       )}
 

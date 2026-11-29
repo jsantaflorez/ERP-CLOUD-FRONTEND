@@ -11,6 +11,7 @@ import ListPager from "../ui/ListPager";
 import { usePaging } from "../ui/usePaging";
 import api from "../../services/api"; // Centralized Axios instance with multi-tenancy context
 import { useAuth } from "../../context/AuthContext";
+import { P } from "../../utils/permissions";
 import { TAX_REGIME_LABELS, TAX_REGIMES_BY_PERSON } from "../../constants/taxRegimes";
 import { getApiErrorMessage } from "../../constants/apiErrors";
 import { downloadIssuesCsv } from "../../utils/downloadIssuesCsv";
@@ -194,7 +195,7 @@ function ThirdPartyPage({ language = "es", autoOpenSiewin = false, onAutoOpenSie
   // Resolve active multi-tenant identifier from AuthContext (reactive —
   // updates automatically if switchCompany() runs), instead of reading
   // localStorage directly, which wouldn't trigger a re-render.
-  const { session } = useAuth();
+  const { session, can } = useAuth();
   const activeTenantId = session.companyName || session.companyId;
   // NEW (2026-11-01, user request): exported report header uses the
   // company's LEGAL name -- same fix/reasoning as every other report in
@@ -1094,9 +1095,12 @@ const loadCatalogs = async () => {
                 disabled={exporting}
               />
             )}
+            {/* B2 (2026-11-26): la importación SIEWIN exige IMPORT_RUN. */}
+            {can(P.IMPORT_RUN) && (
             <Button variant="ghost" size="sm" onClick={openSiewinModal}>
               {t.siewinOpenLink}
             </Button>
+            )}
             <Button
               variant="primary"
               onClick={openCreatePanel}

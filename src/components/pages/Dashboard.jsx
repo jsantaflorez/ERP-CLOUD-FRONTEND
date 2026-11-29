@@ -11,6 +11,8 @@ import AppHeader from "../common/AppHeader";
 import GlobalBar from "../common/GlobalBar";
 import { LogoutRequestContext } from "../../context/logoutRequest";
 import { roleLabel, sortRoles } from "../../utils/roleLevel";
+import { useAuth } from "../../context/AuthContext";
+import { P } from "../../utils/permissions";
 import DocumentTypePage from "./DocumentTypePage";
 import CostCenterPage from "./CostCenterPage";
 import ChartOfAccountPage from "./ChartOfAccountPage";
@@ -274,16 +276,22 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
     onLogout();
   };
 
-  // Resolve role hierarchy dynamically supporting both legacy integers and enterprise string tokens
-  const userLevel = user?.level;
-  // "Accountant" (2026-11-04): ACCOUNTANT role -> operational menus only
-  // (entries, catalogs, reports); not periods or users. See utils/roleLevel.js.
-  const isAuthorizedOperational = userLevel === "Administrator" || userLevel === "ADMIN" || userLevel === "Accountant" || (Number(userLevel) <= 3);
-  const isAuthorizedManagement  = userLevel === "Administrator" || userLevel === "ADMIN" || (Number(userLevel) <= 2);
-  // "Viewer" (2026-11-19, perfil Consulta): sees Comprobantes (read-only)
-  // and Reportes, nothing that writes. The backend returns 403 on any write
-  // anyway (app.security.writer-roles); this only hides the buttons.
-  const isReadOnly = userLevel === "Viewer";
+  // B2 (2026-11-26): menús y botones según los PERMISOS de la empresa activa
+  // (utils/permissions.js), los mismos que exige el backend en cada endpoint.
+  // Antes se decidía por nivel de rol (Administrador / Auxiliar / Consulta).
+  const { can } = useAuth();
+  const canReadEntries = can(P.JOURNAL_ENTRY_READ);
+  const canCreateEntries = can(P.JOURNAL_ENTRY_CREATE);
+  const canViewReports = can(P.REPORT_VIEW);
+  // Catálogos: se muestran a quien puede mantenerlos (el perfil Consulta no
+  // los ve en el menú, como antes; los consulta dentro de documentos y reportes).
+  const canEditChart = can(P.ACCOUNT_PLAN_CREATE, P.ACCOUNT_PLAN_UPDATE);
+  const canEditMasterData = can(P.MASTER_DATA_EDIT);
+  const canPeriods = can(P.PERIOD_CLOSE, P.PERIOD_REOPEN);
+  const canCompanySettings = can(P.COMPANY_SETTINGS);
+  const canImports = can(P.IMPORT_RUN, P.COA_RESET);
+  const canUsers = can(P.USER_ADMIN);
+  const showAdminSection = canPeriods || canCompanySettings || canImports || canUsers;
 
   // F8 (ver comentario junto a newEntryRequest). Se registra aparte del
   // listener de F1 porque depende de la vista activa y del rol.
@@ -291,7 +299,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
     const onKey = (e) => {
       if (e.key !== "F8" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       e.preventDefault();
-      if (e.repeat || !isAuthorizedOperational) return;
+      if (e.repeat || !canCreateEntries) return;
       if (document.querySelector('[aria-modal="true"]')) {
         setKbdNotice(language === "en"
           ? "Close the open form first (Esc), then press F8 again."
@@ -336,21 +344,24 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
             {t.navDashboard}
           </NavItem>
 
-          {(isAuthorizedOperational || isReadOnly) && (
+          {(canReadEntries || canViewReports) && (
             <>
               <NavSectionLabel>{t.navSectionOperations}</NavSectionLabel>
+              {canReadEntries && (
               <NavItem
                 active={activeView === "journalEntry"}
                 onClick={() => changeView("journalEntry")}
-                shortcut={isAuthorizedOperational ? "F8" : undefined}
-                title={!isAuthorizedOperational ? undefined : language === "en" ? "F8: new entry from any screen" : "F8: nuevo documento desde cualquier pantalla"}
+                shortcut={canCreateEntries ? "F8" : undefined}
+                title={!canCreateEntries ? undefined : language === "en" ? "F8: new entry from any screen" : "F8: nuevo documento desde cualquier pantalla"}
               >
                 {t.navJournalEntry}
               </NavItem>
+              )}
 
               {/* REPORTS SUBMENU -- grupos plegables (2026-10-17). El padre no
                   se pinta como "activo" cuando un informe hijo lo está: solo
                   el hijo lleva el indicador, el padre queda en texto blanco. */}
+              {canViewReports && (
               <NavItem
                 onClick={() => setReportsMenuOpen((o) => !o)}
                 expanded={reportsMenuExpanded}
@@ -358,8 +369,9 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               >
                 {t.navReports}
               </NavItem>
+              )}
 
-              {reportsMenuExpanded && (
+              {canViewReports && reportsMenuExpanded && (
                 <div className="ml-3 flex flex-col gap-0.5 border-l border-slate-700/70 pl-2">
                   {REPORT_GROUPS.map((group) => {
                     const groupHasActiveView = group.views.some((v) => v.view === activeView);
@@ -395,12 +407,16 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                 </div>
               )}
 
-              {isAuthorizedOperational && (
+              {(canEditChart || canEditMasterData) && (
               <>
               <NavSectionLabel>{t.navSectionCatalogs}</NavSectionLabel>
+              {canEditChart && (
               <NavItem active={activeView === "chartOfAccount"} onClick={() => changeView("chartOfAccount")}>
                 {t.navChartOfAccount}
               </NavItem>
+              )}
+              {canEditMasterData && (
+              <>
               <NavItem active={activeView === "thirdParties"} onClick={() => changeView("thirdParties")}>
                 {t.navThirdParties}
               </NavItem>
@@ -415,30 +431,42 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               </NavItem>
               </>
               )}
+              </>
+              )}
             </>
           )}
 
-          {isAuthorizedManagement && (
+          {showAdminSection && (
             <>
               <NavSectionLabel>{t.navSectionAdmin}</NavSectionLabel>
+              {canPeriods && (
               <NavItem active={activeView === "accountingPeriod"} onClick={() => changeView("accountingPeriod")}>
                 {t.navAccountingPeriod}
               </NavItem>
+              )}
+              {canCompanySettings && (
+              <>
               <NavItem active={activeView === "legalTemplates"} onClick={() => changeView("legalTemplates")}>
                 {t.navLegalTemplates}
               </NavItem>
               <NavItem active={activeView === "companySettings"} onClick={() => changeView("companySettings")}>
                 {t.navCompanySettings}
               </NavItem>
+              </>
+              )}
+              {canImports && (
               <NavItem
                 active={activeView === "siewinMigration" || activeView === "openingBalanceImport"}
                 onClick={() => changeView("siewinMigration")}
               >
                 {t.navSiewinMigration}
               </NavItem>
+              )}
+              {canUsers && (
               <NavItem active={activeView === "users"} onClick={() => changeView("users")}>
                 {t.navUsers}
               </NavItem>
+              )}
             </>
           )}
         </nav>
@@ -514,8 +542,9 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
             onOpenEntryIdHandled={() => setPendingEditEntryId(null)}
             newEntryRequest={newEntryRequest}
             onNewEntryRequestHandled={() => setNewEntryRequest(0)}
-            canManageEntries={isAuthorizedManagement}
-            canCreateEntries={isAuthorizedOperational}
+            canEditEntries={can(P.JOURNAL_ENTRY_UPDATE)}
+            canAnnulEntries={can(P.JOURNAL_ENTRY_ANNUL)}
+            canCreateEntries={canCreateEntries}
           />
         )}
 

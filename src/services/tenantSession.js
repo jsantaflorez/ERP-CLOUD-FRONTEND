@@ -37,8 +37,10 @@ function readMeta() {
 
 function persistMeta(session) {
   try {
-    const { companyName, username, email, roles, role } = session;
-    localStorage.setItem(META_KEY, JSON.stringify({ companyName, username, email, roles, role }));
+    // B2 (2026-11-26): permissions too, so menus survive a reload (refreshed
+    // from GET /v1/session/permissions anyway -- see AuthContext).
+    const { companyName, username, email, roles, role, permissions } = session;
+    localStorage.setItem(META_KEY, JSON.stringify({ companyName, username, email, roles, role, permissions }));
   } catch {
     // storage unavailable (private mode, quota): the header falls back to ids
   }
@@ -53,6 +55,8 @@ let activeSession = {
   email: meta.email ?? null,
   roles: Array.isArray(meta.roles) ? meta.roles : [],
   role: meta.role ?? null,
+  // undefined (not []) when unknown: utils/permissions.js then derives them from the roles.
+  permissions: Array.isArray(meta.permissions) ? meta.permissions : undefined,
   token: localStorage.getItem('token') || null,
 };
 
@@ -89,6 +93,7 @@ export function clearActiveSession() {
     email: null,
     roles: [],
     role: null,
+    permissions: [],
     token: null,
   };
   try {

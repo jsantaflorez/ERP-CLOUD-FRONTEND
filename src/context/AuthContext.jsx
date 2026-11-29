@@ -1,8 +1,9 @@
 // src/context/AuthContext.jsx
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useEffect } from "react";
 import api from "../services/api";
 import { levelFromRoles } from "../utils/roleLevel";
 import { rememberLastCompany } from "../utils/lastCompany";
+import { canAny } from "../utils/permissions";
 import {
   getActiveSession,
   setActiveSession,
@@ -74,6 +75,8 @@ export function AuthProvider({ children }) {
       // company's roles, not the ones from the company we just left.
       roles: Array.isArray(data?.roles) ? data.roles : [],
       role: levelFromRoles(data?.roles),
+      // B2 (2026-11-26): the permissions of the NEW company.
+      permissions: Array.isArray(data?.permissions) ? data.permissions : undefined,
     };
 
     setActiveSession(nextSession);
@@ -102,8 +105,35 @@ export function AuthProvider({ children }) {
     return data;
   }, []);
 
+  // B2 (2026-11-26): on load, refresh the session's permissions from the JWT
+  // (GET /v1/session/permissions): a reload, or a session opened before
+  // permissions were part of the login payload, gets the real ones.
+  const hasToken = Boolean(session.token);
+  useEffect(() => {
+    if (!hasToken) return;
+    let cancelled = false;
+    api.get("/v1/session/permissions")
+      .then((res) => {
+        const data = res.data?.data;
+        if (cancelled || !data) return;
+        setActiveSession({
+          permissions: Array.isArray(data.permissions) ? data.permissions : [],
+          roles: Array.isArray(data.roles) ? data.roles : getActiveSession().roles,
+        });
+        setSession(getActiveSession());
+      })
+      .catch(() => {
+        // 401 -> api.js already ends the session; otherwise the roles-derived
+        // permissions stay (the backend decides anyway).
+      });
+    return () => { cancelled = true; };
+  }, [hasToken]);
+
+  /** ¿El usuario tiene alguno de estos permisos en la empresa activa? */
+  const can = useCallback((...codes) => canAny(session, ...codes), [session]);
+
   return (
-    <AuthContext.Provider value={{ session, login, logout, switchCompany }}>
+    <AuthContext.Provider value={{ session, login, logout, switchCompany, can }}>
       {children}
     </AuthContext.Provider>
   );

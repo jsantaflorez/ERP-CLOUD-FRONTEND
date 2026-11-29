@@ -105,6 +105,8 @@ function Login({ onLogin, language, onLanguageChange }) {
         email: data?.email || preAuth.email,
         roles,
         role: mappedUser.level,
+        // B2 (2026-11-26): permisos en la empresa elegida (menús y botones).
+        permissions: Array.isArray(data?.permissions) ? data.permissions : undefined,
       });
       onLogin(mappedUser);
     } catch (err) {

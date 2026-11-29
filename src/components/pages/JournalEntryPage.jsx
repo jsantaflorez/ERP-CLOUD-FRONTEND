@@ -382,13 +382,14 @@ function RowMenu({ label, items }) {
   );
 }
 
-// canManageEntries (Bloque 0.8, auditoria 2026-11-19): only administrators
-// may edit or annul a saved entry -- the backend enforces it with
-// @PreAuthorize on PUT and on PATCH .../annul. Dashboard passes it from the
-// active company's roles; this just hides what would end in a 403.
+// canEditEntries / canAnnulEntries (B2, 2026-11-26; replace the single
+// admin-only flag of Bloque 0.8): editing a saved entry and annulling it are
+// separate permissions (JOURNAL_ENTRY_UPDATE / JOURNAL_ENTRY_ANNUL), enforced
+// by the backend on PUT and PATCH .../annul. Dashboard passes them from the
+// session's permissions; this just hides what would end in a 403.
 // canCreateEntries (2026-11-19): false for the read-only profile (Consulta):
 // no Nuevo comprobante, no Duplicar, no Insert/F8.
-function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenEntryIdHandled, newEntryRequest, onNewEntryRequestHandled, canManageEntries = false, canCreateEntries = false }) {
+function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenEntryIdHandled, newEntryRequest, onNewEntryRequestHandled, canEditEntries = false, canAnnulEntries = false, canCreateEntries = false }) {
   const [view, setView] = useState("list"); // "list" | "form"
 
   // List/search state
@@ -1161,7 +1162,7 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenE
   // is seeded from the exact current state (in case it changed since the
   // list was last loaded).
   const openEditEntry = async (entry) => {
-    if (!canManageEntries) {
+    if (!canEditEntries) {
       showToast(t.cannotEditNoPermission, "error");
       return;
     }
@@ -1236,7 +1237,7 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenE
   const openEditEntryById = async (id) => {
     // Bloque 0.8: without permission to edit, the cross-navigation from
     // the reports opens the read-only detail instead of the edit form.
-    if (!canManageEntries) {
+    if (!canEditEntries) {
       try {
         const response = await api.get(`/v1/journal-entries/${id}`);
         if (response.data?.data) setViewingEntry(response.data.data);
@@ -1756,7 +1757,8 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenE
           onEditEntry={openEditEntry}
           onAnnulEntry={openAnnulModal}
           onDuplicateEntry={openDuplicateModal}
-          canManageEntries={canManageEntries}
+          canEditEntries={canEditEntries}
+          canAnnulEntries={canAnnulEntries}
           canCreateEntries={canCreateEntries}
           exporting={exporting}
           onExportExcel={handleExportExcel}
@@ -1849,7 +1851,7 @@ function JeListView({
   documentTypeId, setDocumentTypeId, documentTypes, documentTypeLabel,
   currentPage, totalPages, totalElements, pageSize, onPageSizeChange,
   onPageChange, onViewEntry, onEditEntry, onAnnulEntry, onDuplicateEntry,
-  exporting, onExportExcel, onExportPdf, canManageEntries = false, canCreateEntries = false,
+  exporting, onExportExcel, onExportPdf, canEditEntries = false, canAnnulEntries = false, canCreateEntries = false,
   onViewHistory, periodPreset = "all", onPeriodPresetChange, isEntryPeriodOpen = () => true,
 }) {
   // UI 2026-11-10: "/" o F3 llevan a la búsqueda; ↓ baja a la tabla, donde
@@ -1966,8 +1968,8 @@ function JeListView({
                   const periodOpen = isEntryPeriodOpen(entry);
                   // Fase 3: a reverse (ANULACION) entry is read-only.
                   const isReversal = entry.reversalOfEntryId != null || entryDocType?.code === REVERSAL_DOC_TYPE_CODE;
-                  const canEdit = !entry.annulled && !isReversal && !isClosingEntry && canManageEntries && periodOpen;
-                  const canAnnul = !entry.annulled && !isReversal && canManageEntries && periodOpen;
+                  const canEdit = !entry.annulled && !isReversal && !isClosingEntry && canEditEntries && periodOpen;
+                  const canAnnul = !entry.annulled && !isReversal && canAnnulEntries && periodOpen;
                   const canDuplicate = !entry.annulled && !isReversal && !isClosingEntry && canCreateEntries;
                   const menuItems = [];
                   if (canEdit) menuItems.push({ key: "view", label: t.view, icon: <IconEye />, onClick: () => onViewEntry(entry) });
