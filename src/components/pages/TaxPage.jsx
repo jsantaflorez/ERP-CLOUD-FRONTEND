@@ -714,14 +714,8 @@ function TaxPage({ language = "es" }) {
                 </Field>
               </div>
 
+              {/* 2026-12-04: "Activo" solo desde la fila. */}
               <div className="md:col-span-2 flex gap-6">
-                <Toggle
-                  name="active"
-                  checked={form.active}
-                  onChange={handleChange}
-                  label={t.active}
-                  color="emerald"
-                />
                 <Toggle
                   name="requiresBase"
                   checked={form.requiresBase}

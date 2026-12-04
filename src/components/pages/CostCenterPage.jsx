@@ -458,7 +458,7 @@ function CostCenterPage({ language = "es" }) {
                 )}
 
               <div className="flex gap-6 pt-2">
-                <CcToggle name="active" checked={form.active} onChange={handleChange} label={t.active} color="emerald" />
+                {/* 2026-12-04: "Activo" solo desde la fila. */}
                 <div className="flex flex-col gap-1">
                   <CcToggle
                     name="allowsMovement"

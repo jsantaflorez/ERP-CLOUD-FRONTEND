@@ -138,7 +138,7 @@ function DocumentTypePage({ language = "es" }) {
   const loadDocuments = async () => {
     setLoading(true);
     try {
-      const response = await api.get("/v1/document-types");
+      const response = await api.get("/v1/document-types", { params: { includeInactive: true } });
       // Validate structure based on our Spring Boot generic RestResponse object wrapper
       if (response.data && response.data.success) {
         setRows([...response.data.data]);
@@ -552,7 +552,7 @@ function DocumentTypePage({ language = "es" }) {
               </div>
 
               <div className="md:col-span-2 flex gap-6">
-                <Toggle name="active"       checked={form.active}       onChange={handleChange} label={t.active}      color="emerald" />
+                {/* 2026-12-04: "Activo" solo desde la fila. */}
                 <Toggle name="isAccounting" checked={form.isAccounting} onChange={handleChange} label={t.accounting}  color="blue" />
               </div>
 

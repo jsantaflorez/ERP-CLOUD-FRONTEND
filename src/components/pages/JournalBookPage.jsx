@@ -162,7 +162,7 @@ function JournalBookPage({ language = "es" }) {
   // since JournalEntryResponseDTO only carries documentTypeId.
   useEffect(() => {
     api
-      .get("/v1/document-types")
+      .get("/v1/document-types", { params: { includeInactive: true } })
       .then((res) => {
         const data = res.data?.data ?? res.data;
         setDocumentTypes(Array.isArray(data) ? data : []);

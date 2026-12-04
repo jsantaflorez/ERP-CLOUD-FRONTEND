@@ -2700,14 +2700,9 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                 </Field>
               </div>
 
+              {/* 2026-12-04: sin interruptor "Activo" -- se activa/desactiva
+                  solo desde la fila (confirmación, reglas y bitácora). */}
               <div className="md:col-span-2 flex flex-wrap gap-6">
-                <Toggle
-                  name="active"
-                  checked={form.active}
-                  onChange={handleChange}
-                  label={t.active}
-                  color="emerald"
-                />
                 <div className="flex flex-col gap-1">
                   <Toggle
                     name="postingAccount"

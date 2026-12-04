@@ -166,7 +166,7 @@ function VoucherTypeSummaryPage({ language = "es" }) {
   // its code/name since it won't be in this list).
   useEffect(() => {
     api
-      .get("/v1/document-types")
+      .get("/v1/document-types", { params: { includeInactive: true } })
       .then((res) => {
         const data = res.data?.data ?? res.data;
         setDocumentTypes(Array.isArray(data) ? data : []);
