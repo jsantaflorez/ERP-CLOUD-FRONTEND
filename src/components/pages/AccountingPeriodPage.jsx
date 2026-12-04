@@ -1,7 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
-import { CARD, TABLE_WRAP, THEAD, THEAD_ROW, FlagCell } from "../ui/tableKit";
+import { CARD, TABLE_WRAP, THEAD, THEAD_ROW, TH, TH_ACTIONS, TD_ACTIONS, KeyboardHints } from "../ui/tableKit";
+import Modal from "../ui/Modal";
+import { IconEye } from "../ui/Icons";
+import { RowPrimaryButton, RowMenu } from "../ui/rowActions";
+import { ROW_KBD, rowNavKeyDown } from "../ui/keyboard";
 import api from "../../services/api"; // Centralized Axios instance configured for multi-tenancy
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../constants/apiErrors";
@@ -79,6 +83,10 @@ function AccountingPeriodPage({ language = "es" }) {
   const [loadingClosingDefaults, setLoadingClosingDefaults] = useState(false);
   const [savingClosingDefaults, setSavingClosingDefaults]   = useState(false);
 
+  // 2026-12-04: "Ver detalle" de un período (lo que antes eran 4 columnas
+  // de reapertura que obligaban a desplazar la tabla).
+  const [detailPeriod, setDetailPeriod] = useState(null);
+
   const { session } = useAuth();
   const activeTenantId = session.companyName || session.companyId;
 
@@ -95,6 +103,11 @@ function AccountingPeriodPage({ language = "es" }) {
       closedBy: "Cerrado por", closedAt: "Cerrado el", closingNotes: "Notas de Cierre",
       reopenedBy: "Reabierto por", reopenedAt: "Reabierto el", reopeningNotes: "Notas de Reapertura",
       closingVoucher: "Comprobante de Cierre",
+      // 2026-12-04: misma experiencia que Documentos Contables.
+      yearSealBadge: "Cierre anual", viewDetail: "Ver detalle", moreActions: "Más acciones",
+      detailTitle: (code) => `Período ${code}`, closingSection: "Cierre", reopeningSection: "Última reapertura",
+      gainLossAccounts: "Cuentas de ganancia / pérdida", none: "—", close: "Cerrar",
+      kbdHints: [["↑ ↓", "moverse entre meses"], ["Enter", "cerrar o reabrir el mes"]],
       actions: "Acciones",
       open: "Abierto", closed: "Cerrado", yes: "Sí", no: "No",
       noResults: "No hay períodos cerrados todavía.",
@@ -152,6 +165,10 @@ function AccountingPeriodPage({ language = "es" }) {
       closedBy: "Closed By", closedAt: "Closed At", closingNotes: "Closing Notes",
       reopenedBy: "Reopened By", reopenedAt: "Reopened At", reopeningNotes: "Reopening Notes",
       closingVoucher: "Closing Voucher",
+      yearSealBadge: "Year-end close", viewDetail: "View details", moreActions: "More actions",
+      detailTitle: (code) => `Period ${code}`, closingSection: "Closing", reopeningSection: "Last reopening",
+      gainLossAccounts: "Gain / loss accounts", none: "—", close: "Close",
+      kbdHints: [["↑ ↓", "move between months"], ["Enter", "close or reopen the month"]],
       actions: "Actions",
       open: "Open", closed: "Closed", yes: "Yes", no: "No",
       noResults: "No periods have been closed yet.",
@@ -633,35 +650,35 @@ function AccountingPeriodPage({ language = "es" }) {
           </div>
         ) : (
           <table className="w-full text-sm">
-            {/* UI 2026-11-10: densidad compacta (py-2), encabezado fijo; "Cerrado"
-                deja de ser rojo (es un estado normal, no un error). */}
+            {/* 2026-12-04 (pedido del usuario): misma experiencia que Documentos
+                Contables -- la acción de cada mes (Cerrar / Reabrir) queda fija a
+                la derecha y siempre visible, el resto en el menú; los datos de
+                reapertura pasan a "Ver detalle"; ↑/↓ y Enter sobre la fila. */}
             <thead className={THEAD}>
               <tr className={THEAD_ROW}>
-                {[t.period, t.status, t.yearSeal, t.closingVoucher, t.closedBy, t.closedAt, t.closingNotes, t.reopenedBy, t.reopenedAt, t.reopeningNotes, t.actions].map((h) => (
-                  <th key={h} className="whitespace-nowrap border-b border-slate-200 px-3 py-2.5">{h}</th>
+                {[t.period, t.status, t.closingVoucher, t.closedBy, t.closedAt, t.closingNotes].map((h) => (
+                  <th key={h} scope="col" className={TH}>{h}</th>
                 ))}
+                <th scope="col" className={TH_ACTIONS}><span className="sr-only">{t.actions}</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100" onKeyDown={rowNavKeyDown}>
               {sortedPeriods.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-16 text-center text-slate-500">{t.noResults}</td>
+                  <td colSpan={7} className="py-16 text-center text-slate-500">{t.noResults}</td>
                 </tr>
               ) : (
-                periodsByYear.map(({ year, rows }) => {
+                periodsByYear.map(({ year, rows }, yearIndex) => {
                   const isCollapsed = collapsedYears.has(year);
                   return (
                     <Fragment key={year}>
-                      {/* NEW (2026-10-12, user request): the table keeps
-                          growing as more fiscal years pile up, so each
-                          year is a collapsible group -- the row itself is
-                          the +/- toggle, not just the little button
-                          inside it, so it's easy to click without aiming. */}
+                      {/* NEW (2026-10-12, user request): each year is a
+                          collapsible group; the whole row is the toggle. */}
                       <tr
                         className="cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors"
                         onClick={() => toggleYearCollapsed(year)}
                       >
-                        <td colSpan={11} className="px-3 py-2">
+                        <td colSpan={7} className="px-3 py-2">
                           <div className="flex items-center gap-2 font-semibold text-slate-800">
                             <svg className={`h-3.5 w-3.5 text-slate-500 transition-transform ${isCollapsed ? "" : "rotate-90"}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                               <path fillRule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.17 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clipRule="evenodd" />
@@ -670,70 +687,59 @@ function AccountingPeriodPage({ language = "es" }) {
                           </div>
                         </td>
                       </tr>
-                      {!isCollapsed && rows.map((p) => (
-                  <tr key={p.id ?? p.periodCode ?? `${p.year}-${p.month}`} className="transition-colors hover:bg-slate-50">
-                    <td className="px-3 py-2 font-semibold tabular-nums text-slate-900 whitespace-nowrap">
-                      {p.periodCode || `${p.year}-${String(p.month).padStart(2, "0")}`}
-                    </td>
-                    <td className="px-3 py-2">
-                      <StatusBadge isOpen={p.isOpen ?? p.open} labelOpen={t.open} labelClosed={t.closed} />
-                    </td>
-                    <td className="px-3 py-2">
-                      {/* FIX: Jackson serializes a boolean getter isYearClose()
-                          as JSON key "yearClose" (strips the "is" prefix),
-                          same quirk already worked around in DocumentTypePage
-                          for isAccounting/accounting -- read both so this
-                          doesn't silently show "No" regardless of the real
-                          value. */}
-                      <FlagCell on={Boolean(p.isYearClose ?? p.yearClose)} label={t.yearSeal} yes={t.yes} no={t.no} />
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
-                      {p.closingEntryDocumentNumber ? (
-                        <span
-                          className="font-mono text-xs font-bold text-purple-700"
-                          title={`${t.gainAccount}: ${p.gainAccountCode || "—"} ${p.gainAccountName || ""} · ${t.lossAccount}: ${p.lossAccountCode || "—"} ${p.lossAccountName || ""}`}
-                        >
-                          {p.closingEntryDocumentNumber}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{p.closedBy || "—"}</td>
-                    <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{formatDateTime(p.closedAt)}</td>
-                    <td className="px-3 py-2 text-xs text-slate-500 max-w-[160px] truncate" title={p.closingNotes || ""}>
-                      {p.closingNotes?.trim() ? p.closingNotes : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 whitespace-nowrap">{p.reopenedBy || "—"}</td>
-                    <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{formatDateTime(p.reopenedAt)}</td>
-                    <td className="px-3 py-2 text-xs text-slate-500 max-w-[160px] truncate" title={p.reopeningNotes || ""}>
-                      {p.reopeningNotes?.trim() ? p.reopeningNotes : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex justify-end gap-1 whitespace-nowrap">
-                        {(p.isYearClose ?? p.yearClose) ? (
-                          <Button variant="ghost" size="xs" onClick={() => openReopenYear(p)}>
-                            {t.reopenYear}
-                          </Button>
-                        ) : !(p.isOpen ?? p.open) ? (
-                          <Button variant="ghost" size="xs" onClick={() => openReopenMonth(p)}>
-                            {t.reopenMonth}
-                          </Button>
-                        ) : (
-                          // NEW (2026-10-12, user request): an open month
-                          // used to show nothing here ("—") -- now it
-                          // offers "Cerrar Mes" directly from its own
-                          // row, same action slot that shows "Reabrir
-                          // Mes" once it's closed, so it behaves like one
-                          // toggle control instead of two separate paths.
-                          <Button variant="ghost" size="xs" onClick={() => openCloseRowTarget(p)}>
-                            {t.closeMonth}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                      ))}
+                      {!isCollapsed && rows.map((p, rowIndex) => {
+                        const code = p.periodCode || `${p.year}-${String(p.month).padStart(2, "0")}`;
+                        // FIX (Jackson): isOpen()/isYearClose() llegan como "open"/"yearClose".
+                        const isOpen = Boolean(p.isOpen ?? p.open);
+                        const isYearClose = Boolean(p.isYearClose ?? p.yearClose);
+                        const primary = isYearClose
+                          ? { label: t.reopenYear, onClick: () => openReopenYear(p) }
+                          : !isOpen
+                            ? { label: t.reopenMonth, onClick: () => openReopenMonth(p) }
+                            : { label: t.closeMonth, onClick: () => openCloseRowTarget(p) };
+                        const menuItems = [
+                          { key: "detail", label: t.viewDetail, icon: <IconEye />, onClick: () => setDetailPeriod(p) },
+                        ];
+                        return (
+                          <tr
+                            key={p.id ?? p.periodCode ?? `${p.year}-${p.month}`}
+                            {...ROW_KBD}
+                            // Tab llega a la primera fila; desde ahí ↑/↓ y Enter.
+                            tabIndex={yearIndex === 0 && rowIndex === 0 ? 0 : -1}
+                            className="group transition-colors hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50 focus-visible:shadow-[inset_3px_0_0_#1d4ed8]"
+                          >
+                            <td className="px-3 py-2 font-semibold tabular-nums text-slate-900 whitespace-nowrap">{code}</td>
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5">
+                                <StatusBadge isOpen={isOpen} labelOpen={t.open} labelClosed={t.closed} />
+                                {isYearClose && (
+                                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-600/30">
+                                    {t.yearSealBadge}
+                                  </span>
+                                )}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-slate-600 whitespace-nowrap">
+                              {p.closingEntryDocumentNumber ? (
+                                <span className="font-mono text-xs font-bold text-purple-700">{p.closingEntryDocumentNumber}</span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 text-slate-600 whitespace-nowrap max-w-[14rem] truncate" title={p.closedBy || ""}>{p.closedBy || "—"}</td>
+                            <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{formatDateTime(p.closedAt)}</td>
+                            <td className="px-3 py-2 text-xs text-slate-500 w-full max-w-0 truncate" title={p.closingNotes || ""}>
+                              {p.closingNotes?.trim() ? p.closingNotes : <span className="text-slate-400">—</span>}
+                            </td>
+                            <td className={`${TD_ACTIONS} !align-middle`}>
+                              <div className="flex items-center justify-end gap-0.5">
+                                <RowPrimaryButton label={primary.label} onClick={primary.onClick} />
+                                <RowMenu label={`${t.moreActions} ${code}`} items={menuItems} />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </Fragment>
                   );
                 })
@@ -742,6 +748,12 @@ function AccountingPeriodPage({ language = "es" }) {
           </table>
         )}
       </div>
+
+      <KeyboardHints items={t.kbdHints} />
+
+      {detailPeriod && (
+        <PeriodDetailModal period={detailPeriod} t={t} formatDateTime={formatDateTime} onClose={() => setDetailPeriod(null)} />
+      )}
 
       {/* ── Cerrar Mes ── */}
       {closeMonthOpen && (
@@ -1014,6 +1026,41 @@ function Field({ label, error, children }) {
       {children}
       {error && <span className="text-[10px] text-red-700">{error}</span>}
     </div>
+  );
+}
+
+// 2026-12-04: todo lo de un período en un solo lugar (cierre y última
+// reapertura), en vez de 4 columnas que obligaban a desplazar la tabla.
+function PeriodDetailModal({ period: p, t, formatDateTime, onClose }) {
+  const code = p.periodCode || `${p.year}-${String(p.month).padStart(2, "0")}`;
+  const row = (label, value) => (
+    <div className="grid grid-cols-[11rem_1fr] gap-3 py-1.5">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="text-sm text-slate-800 break-words">{value || t.none}</dd>
+    </div>
+  );
+  const accounts = p.gainAccountCode || p.lossAccountCode
+    ? `${p.gainAccountCode || t.none} ${p.gainAccountName || ""} / ${p.lossAccountCode || t.none} ${p.lossAccountName || ""}`
+    : null;
+  return (
+    <Modal title={t.detailTitle(code)} onClose={onClose} closeLabel={t.close}>
+      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">{t.closingSection}</h3>
+      <dl className="divide-y divide-slate-100">
+        {row(t.status, (p.isOpen ?? p.open) ? t.open : t.closed)}
+        {row(t.yearSeal, (p.isYearClose ?? p.yearClose) ? t.yes : t.no)}
+        {row(t.closingVoucher, p.closingEntryDocumentNumber)}
+        {accounts && row(t.gainLossAccounts, accounts)}
+        {row(t.closedBy, p.closedBy)}
+        {row(t.closedAt, p.closedAt ? formatDateTime(p.closedAt) : null)}
+        {row(t.closingNotes, p.closingNotes)}
+      </dl>
+      <h3 className="mt-4 text-xs font-bold uppercase tracking-wide text-slate-700">{t.reopeningSection}</h3>
+      <dl className="divide-y divide-slate-100">
+        {row(t.reopenedBy, p.reopenedBy)}
+        {row(t.reopenedAt, p.reopenedAt ? formatDateTime(p.reopenedAt) : null)}
+        {row(t.reopeningNotes, p.reopeningNotes)}
+      </dl>
+    </Modal>
   );
 }
 
