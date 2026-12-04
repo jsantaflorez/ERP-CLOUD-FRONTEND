@@ -54,6 +54,7 @@ export const API_ERROR_LABELS = {
     // C1 (2026-12-03): códigos de los tipos de documento del sistema.
     DOCUMENT_TYPE_CODE_RESERVED: "Los códigos CIERRE, APERTURA y ANULACION están reservados para los tipos de documento que crea el sistema. Usa otro código.",
     SYSTEM_DOCUMENT_TYPE_CODE_LOCKED: "Este tipo de documento lo usa el sistema: puedes cambiar su nombre y demás datos, pero no su código.",
+    FISCAL_YEAR_ALREADY_CLOSED: "Ese año fiscal ya está cerrado. Para volver a cerrarlo, primero usa Reabrir Año.",
     ENTRY_FROM_MODULE_IMMUTABLE: "Este comprobante lo generó otro módulo (por ejemplo, facturación) desde uno de sus documentos. Solo se puede modificar o anular desde ese módulo.",
     REVERSAL_ENTRY_IMMUTABLE: "Este documento es el reverso de una anulación: no se puede editar, duplicar ni anular.",
     ENTRY_ALREADY_ANNULLED: "Este asiento contable ya está anulado.",
@@ -195,6 +196,7 @@ export const API_ERROR_LABELS = {
     REVERSAL_DOC_TYPE_RESERVED: "The ANULACION document type is reserved for the reverse entries the system creates when a document is annulled; it can't be used for manual entries.",
     DOCUMENT_TYPE_CODE_RESERVED: "The codes CIERRE, APERTURA and ANULACION are reserved for the document types the system creates. Use another code.",
     SYSTEM_DOCUMENT_TYPE_CODE_LOCKED: "The system uses this document type: you can change its name and other data, but not its code.",
+    FISCAL_YEAR_ALREADY_CLOSED: "That fiscal year is already closed. To close it again, use Reopen Year first.",
     ENTRY_FROM_MODULE_IMMUTABLE: "Another module (for example, invoicing) posted this entry from one of its documents. It can only be changed or annulled from that module.",
     REVERSAL_ENTRY_IMMUTABLE: "This document is the reverse of an annulment: it cannot be edited, duplicated or annulled.",
     ENTRY_ALREADY_ANNULLED: "This journal entry is already annulled.",

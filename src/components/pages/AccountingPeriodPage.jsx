@@ -117,7 +117,9 @@ function AccountingPeriodPage({ language = "es" }) {
       confirmReopenMonth: "¿Reabrir este período?",
       confirmReopenYear: "¿Reabrir el año fiscal completo? Esto anula el comprobante de cierre generado (no lo borra).",
       successCloseMonth: "Período cerrado.",
-      successCloseYear: "Año fiscal cerrado.",
+      // 2026-12-04: without income/cost/expense movement there is nothing to
+      // carry to equity, so no CIERRE voucher is posted -- say so explicitly.
+      successCloseYear: "Año fiscal cerrado. No había movimientos de ingresos, costos ni gastos en el año, así que no se generó comprobante de cierre.",
       successCloseYearWithVoucher: (doc) => `Año fiscal cerrado. Comprobante de cierre: ${doc}.`,
       // 2026-10-12: names the exact month(s) still needing an individual close, using monthNames below -- replaces the old fixed "enero a noviembre" text, which read as if all eleven months needed closing.
       monthsNotClosedDetail: (monthLabels) =>
@@ -172,7 +174,7 @@ function AccountingPeriodPage({ language = "es" }) {
       confirmReopenMonth: "Reopen this period?",
       confirmReopenYear: "Reopen the entire fiscal year? This annuls the generated closing voucher (never deletes it).",
       successCloseMonth: "Period closed.",
-      successCloseYear: "Fiscal year closed.",
+      successCloseYear: "Fiscal year closed. There was no income, cost or expense activity in the year, so no closing voucher was posted.",
       successCloseYearWithVoucher: (doc) => `Fiscal year closed. Closing voucher: ${doc}.`,
       monthsNotClosedDetail: (monthLabels) =>
         `Can't close the fiscal year: ${monthLabels.length > 1 ? "these months, which have activity" : "this month, which has activity"} must be closed individually first: ${monthLabels.join(", ")}.`,
