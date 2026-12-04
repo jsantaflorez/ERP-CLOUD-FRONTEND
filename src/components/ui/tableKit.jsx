@@ -5,15 +5,14 @@
 //  2. Marcar la EXCEPCIÓN, no el valor por defecto: nada de una píldora
 //     "ACTIVO" en cada fila; solo <InactiveTag/> en las inactivas, y
 //     <FlagCell/> (✓ / —) para columnas booleanas.
-//  3. Acciones de fila en una línea (<RowActions/>); "Desactivar" es un
-//     ícono gris que se pone rojo al pasar el cursor, nunca un botón rojo
-//     repetido en cada fila. La confirmación la sigue haciendo cada página.
+//  3. Acciones de fila en una línea (<RowActions/>), mismo criterio en
+//     todas las tablas: Ver · Editar · acción de estado · ⋮ (ver abajo).
 //  4. El único azul sólido de la vista es la acción primaria ("+ Nuevo").
 import { useRef } from "react";
 import PropTypes from "prop-types";
-import Button from "./Button";
 import MenuButton from "./MenuButton";
 import { focusFirstRow, useSearchShortcut } from "./keyboard";
+import { RowMenu } from "./rowActions";
 
 // ---------- Clases de tabla ----------
 export const TABLE_WRAP = "max-h-[calc(100vh-15rem)] min-h-[16rem] overflow-auto";
@@ -87,44 +86,68 @@ FlagCell.propTypes = {
   title: PropTypes.string,
 };
 
-// ---------- Acciones de fila ----------
-// labels: { view, edit, deactivate, activate } (textos de la página).
-// itemLabel: identifica la fila para lectores de pantalla ("Desactivar FV").
-// children: acciones extra de la página (p. ej. "Ajustar consecutivo"),
-// se muestran entre Editar y el ícono de desactivar.
-export function RowActions({ labels, itemLabel = "", active = true, onView, onEdit, onDeactivate, onActivate, children }) {
+// ---------- Acciones de fila (criterio único, 2026-12-04) ----------
+// Todas las tablas usan el mismo orden, como texto y siempre visibles:
+//   [Ver] [Editar] [acción de estado] [⋮ solo si hay acciones extra]
+// - Acción de estado: Desactivar/Activar (catálogos), Anular (comprobantes),
+//   Cerrar/Reabrir (períodos). Lo destructivo va en rojo; Supr la ejecuta
+//   (data-row-delete) y la confirmación la sigue haciendo cada página.
+// - Enter sobre la fila ejecuta Editar, o Ver si no hay Editar
+//   (data-row-primary, ver keyboard.js).
+// - Cada acción ocupa un ancho fijo y las que faltan en una fila dejan su
+//   hueco (reserveEdit/reserveStatus/reserveMenu), para que las columnas de
+//   botones queden alineadas fila a fila.
+// labels: { view, edit, deactivate, activate, moreActions } de la página.
+// status: { label, onClick, danger } — acción de estado propia de la página;
+//   si no se da, se usa Desactivar/Activar con onDeactivate/onActivate.
+// menuItems: acciones extra del menú ⋮ ({ key, label, icon, onClick, danger, hint, separatorBefore }).
+const ROW_BTN =
+  "inline-flex h-7 items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors";
+const ROW_BTN_NEUTRAL = `${ROW_BTN} text-slate-600 hover:bg-slate-100 hover:text-slate-900`;
+const ROW_BTN_DANGER = `${ROW_BTN} text-red-700 hover:bg-red-50`;
+
+function RowSlot({ className }) {
+  return <span className={`inline-block h-7 ${className}`} aria-hidden="true" />;
+}
+RowSlot.propTypes = { className: PropTypes.string.isRequired };
+
+export function RowActions({
+  labels, itemLabel = "", active = true,
+  onView, onEdit, onDeactivate, onActivate,
+  status, menuItems,
+  reserveEdit = false, reserveStatus = false, reserveMenu = false,
+}) {
+  const state = status
+    ?? (active && onDeactivate ? { label: labels.deactivate, onClick: onDeactivate, danger: true }
+      : !active && onActivate ? { label: labels.activate, onClick: onActivate, danger: false }
+        : null);
+  const hasMenu = Array.isArray(menuItems) && menuItems.length > 0;
   return (
     <div className="flex items-center justify-end gap-0.5 whitespace-nowrap">
       {onView && (
-        <Button variant="ghost" size="xs" onClick={onView} data-row-primary={onEdit ? undefined : ""}>
+        <button type="button" onClick={onView} data-row-primary={onEdit ? undefined : ""}
+          aria-label={`${labels.view} ${itemLabel}`.trim()} className={`${ROW_BTN_NEUTRAL} w-12`}>
           {labels.view}
-        </Button>
-      )}
-      {onEdit && (
-        <Button variant="ghost" size="xs" onClick={onEdit} data-row-primary="">
-          {labels.edit}
-        </Button>
-      )}
-      {children}
-      {active && onDeactivate && (
-        <button
-          type="button"
-          onClick={onDeactivate}
-          data-row-delete=""
-          title={`${labels.deactivate} (Supr)`}
-          aria-label={`${labels.deactivate} ${itemLabel}`.trim()}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
-        >
-          <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path fillRule="evenodd" d="M10 2a.75.75 0 01.75.75v7.5a.75.75 0 01-1.5 0v-7.5A.75.75 0 0110 2zM5.4 4.82a.75.75 0 01.02 1.06 6.25 6.25 0 109.16 0 .75.75 0 111.08-1.04 7.75 7.75 0 11-11.32 0 .75.75 0 011.06-.02z" clipRule="evenodd" />
-          </svg>
         </button>
       )}
-      {!active && onActivate && (
-        <Button variant="ghost" size="xs" onClick={onActivate}>
-          {labels.activate}
-        </Button>
-      )}
+      {onEdit ? (
+        <button type="button" onClick={onEdit} data-row-primary=""
+          aria-label={`${labels.edit} ${itemLabel}`.trim()} className={`${ROW_BTN_NEUTRAL} w-14`}>
+          {labels.edit}
+        </button>
+      ) : reserveEdit && <RowSlot className="w-14" />}
+      {state ? (
+        <button type="button" onClick={state.onClick}
+          data-row-delete={state.danger ? "" : undefined}
+          title={state.danger ? `${state.label} (Supr)` : state.label}
+          aria-label={`${state.label} ${itemLabel}`.trim()}
+          className={`${state.danger ? ROW_BTN_DANGER : ROW_BTN_NEUTRAL} min-w-[5.5rem]`}>
+          {state.label}
+        </button>
+      ) : reserveStatus && <RowSlot className="w-[5.5rem]" />}
+      {hasMenu ? (
+        <RowMenu label={`${labels.moreActions || "Más acciones"} ${itemLabel}`.trim()} items={menuItems} />
+      ) : reserveMenu && <RowSlot className="w-7" />}
     </div>
   );
 }
@@ -134,6 +157,7 @@ RowActions.propTypes = {
     edit: PropTypes.string,
     deactivate: PropTypes.string,
     activate: PropTypes.string,
+    moreActions: PropTypes.string,
   }).isRequired,
   itemLabel: PropTypes.string,
   active: PropTypes.bool,
@@ -141,7 +165,11 @@ RowActions.propTypes = {
   onEdit: PropTypes.func,
   onDeactivate: PropTypes.func,
   onActivate: PropTypes.func,
-  children: PropTypes.node,
+  status: PropTypes.shape({ label: PropTypes.string, onClick: PropTypes.func, danger: PropTypes.bool }),
+  menuItems: PropTypes.arrayOf(PropTypes.object),
+  reserveEdit: PropTypes.bool,
+  reserveStatus: PropTypes.bool,
+  reserveMenu: PropTypes.bool,
 };
 
 // ---------- Encabezado: Exportar ▾ y atajo de teclado ----------

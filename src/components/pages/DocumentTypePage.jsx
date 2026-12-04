@@ -471,14 +471,12 @@ function DocumentTypePage({ language = "es" }) {
                         onEdit={() => openEditPanel(item)}
                         onDeactivate={() => handleDeactivate(item.id)}
                         onActivate={() => handleActivate(item.id)}
-                      >
-                        {/* B2 (2026-11-26): ajustar el consecutivo exige DOCUMENT_TYPE_RESET. */}
-                        {can(P.DOCUMENT_TYPE_RESET) && (
-                        <Button variant="ghost" size="xs" onClick={() => openAdjustPanel(item)}>
-                          {t.adjustConsecutive}
-                        </Button>
-                        )}
-                      </RowActions>
+                        // B2 (2026-11-26): ajustar el consecutivo exige DOCUMENT_TYPE_RESET.
+                        menuItems={can(P.DOCUMENT_TYPE_RESET)
+                          ? [{ key: "adjust", label: `${t.adjustConsecutive}…`, onClick: () => openAdjustPanel(item) }]
+                          : []}
+                        reserveMenu={can(P.DOCUMENT_TYPE_RESET)}
+                      />
                     </td>
                   </tr>
                 ))

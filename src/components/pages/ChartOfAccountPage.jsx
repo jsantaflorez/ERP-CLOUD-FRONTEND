@@ -7,7 +7,7 @@ import Button from "../ui/Button";
 import MenuButton from "../ui/MenuButton";
 import {
   FilterChip, FlagCell, TH as COA_TH, TD as COA_TD,
-  KeyboardHints,
+  KeyboardHints, RowActions,
 } from "../ui/tableKit";
 import { useFormKeyboard, ROW_KBD, rowNavKeyDown, FORM_HINTS, DISCARD_MESSAGE, focusFirstRow, useSearchShortcut } from "../ui/keyboard";
 import ListPager from "../ui/ListPager";
@@ -2404,29 +2404,14 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                           gris (rojo solo al pasar el cursor) y conserva su
                           confirmación: ya no hay una columna de botones rojos. */}
                       <td className="sticky right-0 bg-white px-2 py-1.5 shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.15)] group-hover:bg-slate-50">
-                        <div className="flex items-center justify-end gap-0.5">
-                          <Button variant="ghost" size="xs" onClick={() => openEditPanel(item)} data-row-primary="">
-                            {t.edit}
-                          </Button>
-                          {item.active ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeactivate(item.id)}
-                              data-row-delete=""
-                              title={`${t.deactivate} (Supr)`}
-                              aria-label={`${t.deactivate} ${item.code}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700"
-                            >
-                              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                <path fillRule="evenodd" d="M10 2a.75.75 0 01.75.75v7.5a.75.75 0 01-1.5 0v-7.5A.75.75 0 0110 2zM5.4 4.82a.75.75 0 01.02 1.06 6.25 6.25 0 109.16 0 .75.75 0 111.08-1.04 7.75 7.75 0 11-11.32 0 .75.75 0 011.06-.02z" clipRule="evenodd" />
-                              </svg>
-                            </button>
-                          ) : (
-                            <Button variant="ghost" size="xs" onClick={() => handleActivate(item.id)}>
-                              {t.activate}
-                            </Button>
-                          )}
-                        </div>
+                        <RowActions
+                          labels={t}
+                          itemLabel={item.code}
+                          active={item.active}
+                          onEdit={() => openEditPanel(item)}
+                          onDeactivate={() => handleDeactivate(item.id)}
+                          onActivate={() => handleActivate(item.id)}
+                        />
                       </td>
                     </tr>
                   );

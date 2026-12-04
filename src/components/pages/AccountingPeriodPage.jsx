@@ -1,10 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
-import { CARD, TABLE_WRAP, THEAD, THEAD_ROW, TH, TH_ACTIONS, TD_ACTIONS, KeyboardHints } from "../ui/tableKit";
+import { CARD, TABLE_WRAP, THEAD, THEAD_ROW, TH, TH_ACTIONS, TD_ACTIONS, KeyboardHints, RowActions } from "../ui/tableKit";
 import Modal from "../ui/Modal";
-import { IconEye } from "../ui/Icons";
-import { RowPrimaryButton, RowMenu } from "../ui/rowActions";
 import { ROW_KBD, rowNavKeyDown } from "../ui/keyboard";
 import api from "../../services/api"; // Centralized Axios instance configured for multi-tenancy
 import { useAuth } from "../../context/AuthContext";
@@ -104,7 +102,7 @@ function AccountingPeriodPage({ language = "es" }) {
       reopenedBy: "Reabierto por", reopenedAt: "Reabierto el", reopeningNotes: "Notas de Reapertura",
       closingVoucher: "Comprobante de Cierre",
       // 2026-12-04: misma experiencia que Documentos Contables.
-      yearSealBadge: "Cierre anual", viewDetail: "Ver detalle", moreActions: "Más acciones",
+      yearSealBadge: "Cierre anual", viewDetail: "Ver detalle", view: "Ver", moreActions: "Más acciones",
       detailTitle: (code) => `Período ${code}`, closingSection: "Cierre", reopeningSection: "Última reapertura",
       gainLossAccounts: "Cuentas de ganancia / pérdida", none: "—", close: "Cerrar",
       kbdHints: [["↑ ↓", "moverse entre meses"], ["Enter", "cerrar o reabrir el mes"]],
@@ -165,7 +163,7 @@ function AccountingPeriodPage({ language = "es" }) {
       closedBy: "Closed By", closedAt: "Closed At", closingNotes: "Closing Notes",
       reopenedBy: "Reopened By", reopenedAt: "Reopened At", reopeningNotes: "Reopening Notes",
       closingVoucher: "Closing Voucher",
-      yearSealBadge: "Year-end close", viewDetail: "View details", moreActions: "More actions",
+      yearSealBadge: "Year-end close", viewDetail: "View details", view: "View", moreActions: "More actions",
       detailTitle: (code) => `Period ${code}`, closingSection: "Closing", reopeningSection: "Last reopening",
       gainLossAccounts: "Gain / loss accounts", none: "—", close: "Close",
       kbdHints: [["↑ ↓", "move between months"], ["Enter", "close or reopen the month"]],
@@ -692,14 +690,13 @@ function AccountingPeriodPage({ language = "es" }) {
                         // FIX (Jackson): isOpen()/isYearClose() llegan como "open"/"yearClose".
                         const isOpen = Boolean(p.isOpen ?? p.open);
                         const isYearClose = Boolean(p.isYearClose ?? p.yearClose);
-                        const primary = isYearClose
+                        // 2026-12-04: criterio único de acciones (tableKit RowActions):
+                        // Ver · acción de estado (Cerrar/Reabrir).
+                        const status = isYearClose
                           ? { label: t.reopenYear, onClick: () => openReopenYear(p) }
                           : !isOpen
                             ? { label: t.reopenMonth, onClick: () => openReopenMonth(p) }
                             : { label: t.closeMonth, onClick: () => openCloseRowTarget(p) };
-                        const menuItems = [
-                          { key: "detail", label: t.viewDetail, icon: <IconEye />, onClick: () => setDetailPeriod(p) },
-                        ];
                         return (
                           <tr
                             key={p.id ?? p.periodCode ?? `${p.year}-${p.month}`}
@@ -732,10 +729,12 @@ function AccountingPeriodPage({ language = "es" }) {
                               {p.closingNotes?.trim() ? p.closingNotes : <span className="text-slate-400">—</span>}
                             </td>
                             <td className={`${TD_ACTIONS} !align-middle`}>
-                              <div className="flex items-center justify-end gap-0.5">
-                                <RowPrimaryButton label={primary.label} onClick={primary.onClick} />
-                                <RowMenu label={`${t.moreActions} ${code}`} items={menuItems} />
-                              </div>
+                              <RowActions
+                                labels={{ view: t.view }}
+                                itemLabel={code}
+                                onView={() => setDetailPeriod(p)}
+                                status={status}
+                              />
                             </td>
                           </tr>
                         );

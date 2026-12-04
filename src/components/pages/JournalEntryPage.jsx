@@ -7,11 +7,10 @@ import Toast from "../ui/Toast";
 import StatusBadge from "../ui/StatusBadge";
 import LoadingState from "../ui/LoadingState";
 import Alert from "../ui/Alert";
-import { IconEye, IconPencil, IconCopy, IconHistory } from "../ui/Icons";
+import { IconCopy, IconHistory } from "../ui/Icons";
 import { inputClass, table as tbl } from "../ui/tokens";
 import { ROW_KBD, rowNavKeyDown, focusFirstRow, useSearchShortcut, focusFirstInvalidSoon, hintsFor, usePagerShortcut } from "../ui/keyboard";
-import { KeyboardHints, ExportMenu, ShortcutKbd } from "../ui/tableKit";
-import { RowIconButton, RowIconSlot, RowPrimaryButton, RowMenu } from "../ui/rowActions";
+import { KeyboardHints, ExportMenu, ShortcutKbd, RowActions } from "../ui/tableKit";
 import AmountInput from "../ui/AmountInput";
 import { formatMoney } from "../../utils/amountFormat";
 import api from "../../services/api";
@@ -1822,10 +1821,8 @@ function JeListView({
                   const canAnnul = !entry.annulled && !isReversal && canAnnulEntries && periodOpen;
                   const canDuplicate = !entry.annulled && !isReversal && !isClosingEntry && canCreateEntries;
                   const menuItems = [];
-                  if (canEdit) menuItems.push({ key: "view", label: t.view, icon: <IconEye />, onClick: () => onViewEntry(entry) });
                   if (entry.historyCount > 0) menuItems.push({ key: "history", label: `${t.historyButton} (${entry.historyCount})`, icon: <IconHistory />, onClick: () => onViewHistory(entry) });
                   if (canDuplicate) menuItems.push({ key: "duplicate", label: `${t.duplicate}…`, icon: <IconCopy />, onClick: () => onDuplicateEntry(entry) });
-                  if (canAnnul) menuItems.push({ key: "annul", label: `${t.annul}…`, danger: true, hint: "Supr", separatorBefore: menuItems.length > 0, onClick: () => onAnnulEntry(entry) });
                   return (
                     <tr key={entry.id} {...ROW_KBD} className={`${tbl.row} focus:outline-none focus-visible:bg-blue-50 focus-visible:shadow-[inset_3px_0_0_#1d4ed8] ${entry.annulled ? "text-slate-500" : ""}`}>
                       <td className={`${tbl.td} !align-middle whitespace-nowrap`}>
@@ -1874,39 +1871,18 @@ function JeListView({
                         )}
                       </td>
                       <td className={`${tbl.tdActions} !align-middle group-hover:bg-slate-50`}>
-                        <div className="flex items-center justify-end gap-0.5">
-                          {/* History stays visible as an indicator (with its
-                              count) only when the entry was edited/annulled. */}
-                          {entry.historyCount > 0 ? (
-                            <RowIconButton
-                              label={`${t.historyButton} (${entry.historyCount})`}
-                              onClick={() => onViewHistory(entry)}
-                            >
-                              <IconHistory />
-                              <span className="absolute -right-0.5 -top-0.5 min-w-[1rem] rounded-full bg-amber-500 px-1 text-[10px] font-bold leading-4 text-white">
-                                {entry.historyCount}
-                              </span>
-                            </RowIconButton>
-                          ) : <RowIconSlot />}
-                          {canEdit ? (
-                            <RowPrimaryButton label={t.edit} icon={<IconPencil />} onClick={() => onEditEntry(entry)} />
-                          ) : (
-                            <RowPrimaryButton
-                              label={t.view}
-                              title={!periodOpen && !entry.annulled ? `${t.view} · ${t.periodClosedShort}` : t.view}
-                              icon={<IconEye />}
-                              onClick={() => onViewEntry(entry)}
-                            />
-                          )}
-                          {menuItems.length > 0 ? (
-                            <RowMenu label={`${t.moreActions} ${entry.documentNumber}`} items={menuItems} />
-                          ) : <RowIconSlot />}
-                          {/* Supr on the row still opens Anular (keyboard.js
-                              clicks [data-row-delete]) now that it lives in ⋮. */}
-                          {canAnnul && (
-                            <button type="button" tabIndex={-1} aria-hidden="true" className="hidden" data-row-delete="" onClick={() => onAnnulEntry(entry)} />
-                          )}
-                        </div>
+                        {/* 2026-12-04: criterio único de acciones (tableKit RowActions). */}
+                        <RowActions
+                          labels={{ view: t.view, edit: t.edit, moreActions: t.moreActions }}
+                          itemLabel={entry.documentNumber}
+                          onView={() => onViewEntry(entry)}
+                          onEdit={canEdit ? () => onEditEntry(entry) : undefined}
+                          status={canAnnul ? { label: t.annul, onClick: () => onAnnulEntry(entry), danger: true } : undefined}
+                          menuItems={menuItems}
+                          reserveEdit
+                          reserveStatus
+                          reserveMenu
+                        />
                       </td>
                     </tr>
                   );
