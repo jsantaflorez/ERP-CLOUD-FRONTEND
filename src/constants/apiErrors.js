@@ -51,6 +51,9 @@ export const API_ERROR_LABELS = {
     CLOSING_DOC_TYPE_RESERVED: "El tipo de comprobante CIERRE está reservado para el cierre automático de año; no se puede usar en comprobantes manuales.",
     OPENING_DOC_TYPE_RESERVED: "El tipo de comprobante APERTURA está reservado para la Migración de Saldos desde SIEWIN; no se puede usar en comprobantes manuales. Para ajustar los saldos iniciales, edita el comprobante de apertura existente.",
     REVERSAL_DOC_TYPE_RESERVED: "El tipo de documento ANULACION está reservado para los reversos que el sistema crea al anular un documento; no se puede usar en documentos manuales.",
+    // C1 (2026-12-03): códigos de los tipos de documento del sistema.
+    DOCUMENT_TYPE_CODE_RESERVED: "Los códigos CIERRE, APERTURA y ANULACION están reservados para los tipos de documento que crea el sistema. Usa otro código.",
+    SYSTEM_DOCUMENT_TYPE_CODE_LOCKED: "Este tipo de documento lo usa el sistema: puedes cambiar su nombre y demás datos, pero no su código.",
     REVERSAL_ENTRY_IMMUTABLE: "Este documento es el reverso de una anulación: no se puede editar, duplicar ni anular.",
     ENTRY_ALREADY_ANNULLED: "Este asiento contable ya está anulado.",
     ENTRY_MODIFIED_BY_OTHER_USER: "Otro usuario guardó cambios en este comprobante mientras lo editabas. Vuelve al listado, ábrelo de nuevo y repite tu corrección.",
@@ -189,6 +192,8 @@ export const API_ERROR_LABELS = {
     CLOSING_DOC_TYPE_RESERVED: "The CIERRE document type is reserved for the automatic year-end closing and can't be used for manual entries.",
     OPENING_DOC_TYPE_RESERVED: "The APERTURA document type is reserved for the SIEWIN opening-balance migration and can't be used for manual entries. To adjust opening balances, edit the existing opening entry.",
     REVERSAL_DOC_TYPE_RESERVED: "The ANULACION document type is reserved for the reverse entries the system creates when a document is annulled; it can't be used for manual entries.",
+    DOCUMENT_TYPE_CODE_RESERVED: "The codes CIERRE, APERTURA and ANULACION are reserved for the document types the system creates. Use another code.",
+    SYSTEM_DOCUMENT_TYPE_CODE_LOCKED: "The system uses this document type: you can change its name and other data, but not its code.",
     REVERSAL_ENTRY_IMMUTABLE: "This document is the reverse of an annulment: it cannot be edited, duplicated or annulled.",
     ENTRY_ALREADY_ANNULLED: "This journal entry is already annulled.",
     ENTRY_MODIFIED_BY_OTHER_USER: "Another user saved changes to this entry while you were editing it. Go back to the list, open it again and redo your correction.",
