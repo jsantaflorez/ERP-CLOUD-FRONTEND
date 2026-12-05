@@ -33,6 +33,8 @@ import TaxDetailPage from "./TaxDetailPage";
 import IncompleteMovementsPage from "./IncompleteMovementsPage";
 import ValueSearchPage from "./ValueSearchPage";
 import AuditLogPage from "./AuditLogPage";
+import PostingInboxPage from "./PostingInboxPage";
+import api from "../../services/api";
 // Certificados de Retencion (2026-11-07) -- see
 // claude/propuesta-certificados-retencion-2026-11-07.md.
 import WithholdingCertificatePage from "./WithholdingCertificatePage";
@@ -113,7 +115,8 @@ const NAV_SIZES = {
 // Línea guía de los submenús de Reportes (antes repetida en dos lugares).
 const NAV_SUBTREE = "ml-3 flex flex-col gap-0.5 border-l border-slate-600/50 pl-2";
 
-function NavItem({ active = false, onClick, children, size = "md", expanded, hasActiveChild = false, title, shortcut }) {
+// badge: número a la derecha (p. ej. solicitudes con error en "Pendientes por contabilizar").
+function NavItem({ active = false, onClick, children, size = "md", expanded, hasActiveChild = false, title, shortcut, badge }) {
   const isToggle = expanded !== undefined;
   const state = active
     ? "bg-white/[0.08] font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-blue-400"
@@ -132,6 +135,9 @@ function NavItem({ active = false, onClick, children, size = "md", expanded, has
       className={`relative flex w-full items-center justify-between gap-2 rounded-lg px-3 text-left transition-colors ${NAV_SIZES[size]} ${state}`}
     >
       <span className="min-w-0">{children}</span>
+      {badge ? (
+        <span className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span>
+      ) : null}
       {shortcut && !isToggle && (
         <kbd className="shrink-0 rounded border border-slate-600 px-1 font-sans text-[10px] font-medium text-slate-400" aria-hidden="true">
           {shortcut}
@@ -298,6 +304,22 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   // Antes se decidía por nivel de rol (Administrador / Auxiliar / Consulta).
   const { can } = useAuth();
   const canReadEntries = can(P.JOURNAL_ENTRY_READ);
+
+  // C3 (2026-12-05): cuántas solicitudes de los módulos fallaron, para el
+  // aviso rojo del menú. Se consulta al entrar y cada minuto (el mismo
+  // ritmo del proceso que las contabiliza); la bandeja también lo refresca.
+  const [postingCounts, setPostingCounts] = useState(null);
+  useEffect(() => {
+    if (!canReadEntries) return undefined;
+    let cancelled = false;
+    const refresh = () => api.get("/v1/posting-requests", { params: { size: 1 } })
+      .then((res) => { if (!cancelled) setPostingCounts(res.data?.data?.counts || null); })
+      .catch(() => {});
+    refresh();
+    const id = setInterval(refresh, 60000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [canReadEntries]);
+  const failedPostings = postingCounts?.FAILED || 0;
   const canCreateEntries = can(P.JOURNAL_ENTRY_CREATE);
   const canViewReports = can(P.REPORT_VIEW);
   // Catálogos: se muestran a quien puede mantenerlos (el perfil Consulta no
@@ -373,6 +395,16 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                 title={!canCreateEntries ? undefined : language === "en" ? "F8: new entry from any screen" : "F8: nuevo documento desde cualquier pantalla"}
               >
                 {t.navJournalEntry}
+              </NavItem>
+              )}
+              {canReadEntries && (
+              <NavItem
+                active={activeView === "postingInbox"}
+                onClick={() => changeView("postingInbox")}
+                badge={failedPostings || undefined}
+                title={failedPostings ? `${failedPostings} ${t.navPostingInboxFailed}` : undefined}
+              >
+                {t.navPostingInbox}
               </NavItem>
               )}
 
@@ -673,6 +705,10 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
 
         {activeView === "users" && (
           <UserManagementPage language={language} currentUser={user} />
+        )}
+
+        {activeView === "postingInbox" && (
+          <PostingInboxPage language={language} onCountsChange={setPostingCounts} />
         )}
 
         {activeView === "auditLog" && (

@@ -49,7 +49,7 @@ const ENTITIES = {
     DOCUMENT_TYPE: "Tipo de documento", COST_CENTER: "Centro de costo", COMPANY: "Empresa",
     USER: "Usuario", USER_ROLE: "Rol de usuario", LEGAL_TEMPLATE: "Plantilla legal",
     IMPORT_PUC: "Importación PUC", IMPORT_THIRD_PARTIES: "Importación terceros",
-    IMPORT_OPENING_BALANCES: "Importación saldos", SESSION: "Sesión",
+    IMPORT_OPENING_BALANCES: "Importación saldos", SESSION: "Sesión", POSTING_REQUEST: "Solicitud de contabilización",
   },
   en: {
     JOURNAL_ENTRY: "Journal entry", ACCOUNTING_PERIOD: "Accounting period", FISCAL_YEAR: "Fiscal year",
@@ -57,7 +57,7 @@ const ENTITIES = {
     DOCUMENT_TYPE: "Document type", COST_CENTER: "Cost center", COMPANY: "Company",
     USER: "User", USER_ROLE: "User role", LEGAL_TEMPLATE: "Legal template",
     IMPORT_PUC: "Chart import", IMPORT_THIRD_PARTIES: "Third-party import",
-    IMPORT_OPENING_BALANCES: "Opening balance import", SESSION: "Session",
+    IMPORT_OPENING_BALANCES: "Opening balance import", SESSION: "Session", POSTING_REQUEST: "Posting request",
   },
 };
 

@@ -68,6 +68,8 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "La fecha del asiento no puede ser una fecha futura.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    POSTING_REQUEST_NOT_FAILED: "Solo se puede reintentar una solicitud con error.",
+    INVALID_POSTING_PAYLOAD: "El asiento enviado por el módulo no se pudo leer.",
     FISCAL_YEAR_CLOSED: "El año fiscal está cerrado. Ábrelo de nuevo desde Períodos Contables si necesitas contabilizar en él.",
     ACCOUNTING_PERIOD_CLOSED: "El período contable de esa fecha está cerrado. Ábrelo de nuevo desde Períodos Contables si necesitas contabilizar en él.",
     PERIOD_ALREADY_CLOSED: "Ese mes ya está cerrado. Reábrelo primero desde Períodos Contables si necesitas corregir la fecha o las notas de cierre.",
@@ -211,6 +213,8 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "The entry date cannot be in the future.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    POSTING_REQUEST_NOT_FAILED: "Only a failed request can be retried.",
+    INVALID_POSTING_PAYLOAD: "The entry sent by the module could not be read.",
     FISCAL_YEAR_CLOSED: "The fiscal year is closed. Reopen it from Accounting Periods if you need to post to it.",
     ACCOUNTING_PERIOD_CLOSED: "The accounting period for that date is closed. Reopen it from Accounting Periods if you need to post to it.",
     PERIOD_ALREADY_CLOSED: "That month is already closed. Reopen it first from Accounting Periods if you need to correct the closing date or notes.",
