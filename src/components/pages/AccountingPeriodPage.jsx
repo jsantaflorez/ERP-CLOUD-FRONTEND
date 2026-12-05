@@ -7,10 +7,12 @@ import { ROW_KBD, rowNavKeyDown } from "../ui/keyboard";
 import api from "../../services/api"; // Centralized Axios instance configured for multi-tenancy
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../constants/apiErrors";
+import { todayLocalIso } from "../../utils/reportExport";
 
 const now = new Date();
 
-function AccountingPeriodPage({ language = "es" }) {
+// onOpenAuditLog: solo llega si el usuario tiene AUDIT_VIEW (Dashboard).
+function AccountingPeriodPage({ language = "es", onOpenAuditLog }) {
   const [periods, setPeriods]     = useState([]);
   const [loading, setLoading]     = useState(false);
   const [toast, setToast]         = useState(null);
@@ -102,7 +104,7 @@ function AccountingPeriodPage({ language = "es" }) {
       reopenedBy: "Reabierto por", reopenedAt: "Reabierto el", reopeningNotes: "Notas de Reapertura",
       closingVoucher: "Comprobante de Cierre",
       // 2026-12-04: misma experiencia que Documentos Contables.
-      yearSealBadge: "Cierre anual", viewDetail: "Ver detalle", view: "Ver", moreActions: "Más acciones",
+      yearSealBadge: "Cierre anual", viewDetail: "Ver detalle", view: "Ver", moreActions: "Más acciones", periodAuditLog: "Bitácora del período", yearAuditLog: "Bitácora del cierre anual",
       detailTitle: (code) => `Período ${code}`, closingSection: "Cierre", reopeningSection: "Última reapertura",
       gainLossAccounts: "Cuentas de ganancia / pérdida", none: "—", close: "Cerrar",
       kbdHints: [["↑ ↓", "moverse entre meses"], ["Enter", "cerrar o reabrir el mes"]],
@@ -163,7 +165,7 @@ function AccountingPeriodPage({ language = "es" }) {
       closedBy: "Closed By", closedAt: "Closed At", closingNotes: "Closing Notes",
       reopenedBy: "Reopened By", reopenedAt: "Reopened At", reopeningNotes: "Reopening Notes",
       closingVoucher: "Closing Voucher",
-      yearSealBadge: "Year-end close", viewDetail: "View details", view: "View", moreActions: "More actions",
+      yearSealBadge: "Year-end close", viewDetail: "View details", view: "View", moreActions: "More actions", periodAuditLog: "Period audit log", yearAuditLog: "Year-end audit log",
       detailTitle: (code) => `Period ${code}`, closingSection: "Closing", reopeningSection: "Last reopening",
       gainLossAccounts: "Gain / loss accounts", none: "—", close: "Close",
       kbdHints: [["↑ ↓", "move between months"], ["Enter", "close or reopen the month"]],
@@ -730,10 +732,20 @@ function AccountingPeriodPage({ language = "es" }) {
                             </td>
                             <td className={`${TD_ACTIONS} !align-middle`}>
                               <RowActions
-                                labels={{ view: t.view }}
+                                labels={{ view: t.view, moreActions: t.moreActions }}
                                 itemLabel={code}
                                 onView={() => setDetailPeriod(p)}
                                 status={status}
+                                // Bitácora del período: quién lo cerró o reabrió y cuándo,
+                                // desde el primer día del período hasta hoy.
+                                menuItems={onOpenAuditLog ? [
+                                  { key: "audit", label: t.periodAuditLog,
+                                    onClick: () => onOpenAuditLog({ from: `${code}-01`, to: todayLocalIso(), entity: "ACCOUNTING_PERIOD", q: code }) },
+                                  // En diciembre siempre (también después de reabrir el año).
+                                  ...(String(code).endsWith("-12") ? [{ key: "auditYear", label: t.yearAuditLog,
+                                    onClick: () => onOpenAuditLog({ from: `${code}-01`, to: todayLocalIso(), entity: "FISCAL_YEAR", q: String(code).slice(0, 4) }) }] : []),
+                                ] : undefined}
+                                reserveMenu={Boolean(onOpenAuditLog)}
                               />
                             </td>
                           </tr>

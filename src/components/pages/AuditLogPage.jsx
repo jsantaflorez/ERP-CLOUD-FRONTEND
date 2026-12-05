@@ -132,7 +132,9 @@ const ACTION_TONE = {
   CREATE: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
 };
 
-function AuditLogPage({ language = "es" }) {
+// initialFilters: { from, to, entity, q } cuando se abre desde otra pantalla
+// (p. ej. "Bitácora del período" en Períodos Contables).
+function AuditLogPage({ language = "es", initialFilters = null }) {
   const lang = language === "en" ? "en" : "es";
   const t = {
     es: {
@@ -162,12 +164,12 @@ function AuditLogPage({ language = "es" }) {
   }[lang];
 
   const today = todayLocalIso();
-  const [startDate, setStartDate] = useState(`${today.slice(0, 7)}-01`);
-  const [endDate, setEndDate] = useState(today);
+  const [startDate, setStartDate] = useState(initialFilters?.from || `${today.slice(0, 7)}-01`);
+  const [endDate, setEndDate] = useState(initialFilters?.to || today);
   const [user, setUser] = useState("");
   const [action, setAction] = useState("");
-  const [entity, setEntity] = useState("");
-  const [text, setText] = useState("");
+  const [entity, setEntity] = useState(initialFilters?.entity || "");
+  const [text, setText] = useState(initialFilters?.q || "");
   const [users, setUsers] = useState([]);
   const [companyLegalName, setCompanyLegalName] = useState(null);
 

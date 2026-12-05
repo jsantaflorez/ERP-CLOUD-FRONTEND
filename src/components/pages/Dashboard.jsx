@@ -240,6 +240,13 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   // Terceros con el modal SIEWIN ya abierto. Guarda a qué vista se pidió
   // abrirlo; la página lo consume y lo limpia (onAutoOpenSiewinHandled).
   const [siewinAutoOpenView, setSiewinAutoOpenView] = useState(null);
+  // Bitácora abierta desde otra pantalla con filtros (ver AuditLogPage).
+  const [auditLogFilters, setAuditLogFilters] = useState(null);
+  const openAuditLog = (filters) => {
+    setAuditLogFilters((prev) => ({ ...filters, key: (prev?.key || 0) + 1 }));
+    changeView("auditLog");
+  };
+
   const handleSiewinNavigate = (view, opts = {}) => {
     setSiewinAutoOpenView(opts.openSiewin ? view : null);
     changeView(view);
@@ -470,7 +477,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               </NavItem>
               )}
               {canAuditLog && (
-              <NavItem active={activeView === "auditLog"} onClick={() => changeView("auditLog")}>
+              <NavItem active={activeView === "auditLog"} onClick={() => { setAuditLogFilters(null); changeView("auditLog"); }}>
                 {t.navAuditLog}
               </NavItem>
               )}
@@ -636,7 +643,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
         )}
 
         {activeView === "accountingPeriod" && (
-          <AccountingPeriodPage language={language} />
+          <AccountingPeriodPage language={language} onOpenAuditLog={canAuditLog ? openAuditLog : undefined} />
         )}
 
         {activeView === "legalTemplates" && (
@@ -660,7 +667,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
         )}
 
         {activeView === "auditLog" && (
-          <AuditLogPage language={language} />
+          <AuditLogPage key={auditLogFilters?.key || "audit"} language={language} initialFilters={auditLogFilters} />
         )}
       </main>
       {shortcutsHelp && (
