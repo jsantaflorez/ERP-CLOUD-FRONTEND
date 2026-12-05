@@ -1,4 +1,7 @@
 // UserManagementPage.jsx
+import Drawer, { DrawerActions } from "../ui/Drawer";
+import Field from "../ui/Field";
+import { inputClass, labelClass } from "../ui/tokens";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
@@ -490,38 +493,34 @@ function UserManagementPage({ language = "es" }) {
         </table>
       </div>
 
-      {/* Drawer: crear / editar */}
+      {/* Drawer: crear / editar (panel común, UI 2026-12-05). */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-md bg-white shadow-2xl overflow-y-auto flex flex-col">
-            <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingUser ? t.edit : t.new}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button type="button" aria-label="Esc" title="Esc" onClick={closePanel} className="text-slate-500 hover:text-slate-700 text-2xl leading-none">×</button>
-            </div>
-
-            <div className="flex-1 px-8 py-6 flex flex-col gap-5">
+        <Drawer
+          title={`${editingUser ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          size="md"
+          onSubmit={editingUser ? handleUpdateName : handleCreateSubmit}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={saving ? t.saving : t.save} cancelLabel={t.cancel} onCancel={closePanel} loading={saving} />}
+        >
+          <div className="flex flex-col gap-5">
               {formError && (
-                <p className="text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   {formError}
                 </p>
               )}
 
               {!editingUser && (
-                <p className="text-[11px] text-slate-500">{t.newUserHint}</p>
+                <p className="text-xs text-slate-500">{t.newUserHint}</p>
               )}
 
-              <form onSubmit={editingUser ? handleUpdateName : handleCreateSubmit} className="flex flex-col gap-5">
-                <UField label={t.email} error={errors.email}>
+                <Field label={t.email} error={errors.email}>
                   <input type="email" name="email" autoComplete="email" value={form.email} onChange={handleEmailChange} onBlur={handleEmailBlur}
                     disabled={!!editingUser}
                     placeholder="Ej: juan@empresa.com" className={uInputCls(errors.email)} />
-                </UField>
+                </Field>
 
                 {!editingUser && emailLookup.checking && (
                   <p className="text-[11px] text-slate-500">{t.checkingEmail}</p>
@@ -534,35 +533,35 @@ function UserManagementPage({ language = "es" }) {
 
                 {(editingUser || !emailLookup.exists) && (
                   <>
-                    <UField label={t.firstName} error={errors.firstName}>
+                    <Field label={t.firstName} error={errors.firstName}>
                       <input name="firstName" autoComplete="given-name" value={form.firstName} onChange={(e) => setForm((p) => ({ ...p, firstName: e.target.value }))}
                         placeholder="Ej: Juan" className={uInputCls(errors.firstName)} />
-                    </UField>
-                    <UField label={t.lastName} error={errors.lastName}>
+                    </Field>
+                    <Field label={t.lastName} error={errors.lastName}>
                       <input name="lastName" autoComplete="family-name" value={form.lastName} onChange={(e) => setForm((p) => ({ ...p, lastName: e.target.value }))}
                         placeholder="Ej: Pérez" className={uInputCls(errors.lastName)} />
-                    </UField>
+                    </Field>
                   </>
                 )}
 
                 {!editingUser && !emailLookup.exists && (
                   <>
-                    <UField label={t.password} error={errors.password}>
+                    <Field label={t.password} error={errors.password}>
                       <input type="password" name="newUserPassword" autoComplete="new-password" value={form.password}
                         onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
                         className={uInputCls(errors.password)} />
-                    </UField>
-                    <UField label={t.confirmPassword} error={errors.confirmPassword}>
+                    </Field>
+                    <Field label={t.confirmPassword} error={errors.confirmPassword}>
                       <input type="password" name="newUserPasswordConfirm" autoComplete="new-password" value={form.confirmPassword}
                         onChange={(e) => setForm((p) => ({ ...p, confirmPassword: e.target.value }))}
                         className={uInputCls(errors.confirmPassword)} />
-                    </UField>
+                    </Field>
                   </>
                 )}
 
                 {!editingUser && (
                   <div className="flex flex-col gap-2">
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t.rolesInCompany}</span>
+                    <span className={labelClass}>{t.rolesInCompany}</span>
                     {rolesCatalog.length === 0 ? (
                       <p className="text-xs text-slate-500">{t.noRolesAvailable}</p>
                     ) : (
@@ -574,25 +573,15 @@ function UserManagementPage({ language = "es" }) {
                         </label>
                       ))
                     )}
-                    {errors.roles && <span className="text-[10px] text-red-700">{errors.roles}</span>}
+                    {errors.roles && <span className="text-xs font-medium text-red-700">{errors.roles}</span>}
                   </div>
                 )}
 
-                <div className="flex gap-3 pt-2">
-                  <Button type="submit" variant="primary" fullWidth loading={saving}>
-                    {saving ? t.saving : t.save}
-                  </Button>
-                  <Button type="button" variant="secondary" fullWidth onClick={closePanel}>
-                    {t.cancel}
-                  </Button>
-                </div>
-              </form>
-
               {editingUser && (
                 <>
-                  <div className="border-t border-slate-100 pt-5 flex flex-col gap-2">
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t.rolesInCompany}</span>
-                    <p className="text-[11px] text-slate-500">{t.manageInThisPanel}</p>
+                  <div className="border-t border-slate-200 pt-5 flex flex-col gap-2">
+                    <span className={labelClass}>{t.rolesInCompany}</span>
+                    <p className="text-xs text-slate-500">{t.manageInThisPanel}</p>
                     {rolesCatalog.length === 0 ? (
                       <p className="text-xs text-slate-500">{t.noRolesAvailable}</p>
                     ) : (
@@ -610,27 +599,26 @@ function UserManagementPage({ language = "es" }) {
                     )}
                   </div>
 
-                  <div className="border-t border-slate-100 pt-5 flex flex-col gap-3">
-                    <button onClick={() => openPwdPanel(editingUser)}
+                  <div className="border-t border-slate-200 pt-5 flex flex-col gap-3">
+                    <button type="button" onClick={() => openPwdPanel(editingUser)}
                       className="text-left text-slate-500 hover:text-slate-800 font-semibold text-xs">
                       🔑 {t.changePassword}
                     </button>
 
-                    <button onClick={() => setToggleTarget(editingUser)}
+                    <button type="button" onClick={() => setToggleTarget(editingUser)}
                       className={`text-left font-semibold text-xs ${editingUser.active ? "text-red-700 hover:text-red-700" : "text-emerald-600 hover:text-emerald-800"}`}>
                       {editingUser.active ? t.deactivate : t.activate}
                     </button>
 
-                    <button onClick={() => handleRemoveFromCompany(editingUser)}
+                    <button type="button" onClick={() => handleRemoveFromCompany(editingUser)}
                       className="text-left text-red-600 hover:text-red-800 font-semibold text-xs">
                       {t.removeFromCompany}
                     </button>
                   </div>
                 </>
               )}
-            </div>
           </div>
-        </div>
+        </Drawer>
       )}
 
       {/* Panel: cambio de contraseña */}
@@ -648,16 +636,16 @@ function UserManagementPage({ language = "es" }) {
             )}
 
             <form onSubmit={handlePwdSave} className="flex flex-col gap-4">
-              <UField label={t.newPassword} error={pwdErrors.newPassword}>
+              <Field label={t.newPassword} error={pwdErrors.newPassword}>
                 <input type="password" name="changePwdNew" autoComplete="new-password" value={pwdForm.newPassword}
                   onChange={(e) => setPwdForm((p) => ({ ...p, newPassword: e.target.value }))}
                   className={uInputCls(pwdErrors.newPassword)} />
-              </UField>
-              <UField label={t.confirmPassword} error={pwdErrors.confirmPassword}>
+              </Field>
+              <Field label={t.confirmPassword} error={pwdErrors.confirmPassword}>
                 <input type="password" name="changePwdConfirm" autoComplete="new-password" value={pwdForm.confirmPassword}
                   onChange={(e) => setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))}
                   className={uInputCls(pwdErrors.confirmPassword)} />
-              </UField>
+              </Field>
               <div className="flex gap-3 pt-2">
                 <Button type="submit" variant="primary" fullWidth loading={savingPwd}>
                   {savingPwd ? t.saving : t.save}
@@ -703,17 +691,7 @@ function UserManagementPage({ language = "es" }) {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
-const uInputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent disabled:text-slate-400`;
-
-function UField({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const uInputCls = (err) => inputClass(Boolean(err));
 
 export default UserManagementPage;

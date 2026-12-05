@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Drawer, { DrawerActions } from "../ui/Drawer";
+import Field from "../ui/Field";
+import Toggle from "../ui/Toggle";
+import { inputClass } from "../ui/tokens";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -2428,25 +2432,17 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto flex flex-col">
-            <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingIdRef.current ? t.edit : t.new} — {t.title}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button
-                type="button" aria-label="Esc" title="Esc" onClick={closePanel}
-                className="text-slate-500 hover:text-slate-700 text-2xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 px-8 py-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <Drawer
+          title={`${editingIdRef.current ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          size="lg"
+          onSubmit={handleSave}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={editingIdRef.current ? t.update : t.save} cancelLabel={t.cancel} onCancel={closePanel} />}
+        >
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {/* FIX: the backend rejects any change to `code` on update
                   ("Account codes are immutable once created" —
                   ChartOfAccountsService.update()). The field was freely
@@ -2467,14 +2463,14 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                   className={`${inputCls(errors.code)} ${editingIdRef.current ? "opacity-60 cursor-not-allowed" : ""}`}
                 />
                 {editingIdRef.current && (
-                  <span className="text-[10px] text-amber-700">{t.codeLockedHint}</span>
+                  <span className="text-xs text-amber-700">{t.codeLockedHint}</span>
                 )}
                 {/* NEW: proactive hint (create mode only, no error showing
                     yet) — tells the user the expected digit count for the
                     selected parent BEFORE they submit and hit
                     getCodeStructureErrorCode's rejection. */}
                 {!editingIdRef.current && !errors.code && (
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     {t.expectedCodeLengthHint} {getExpectedCodeLength(form.parentId, rows) ?? "—"} {t.expectedCodeLengthHintDigits}
                   </span>
                 )}
@@ -2499,7 +2495,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                   const suggestion = getTemplateNameSuggestion(form.code.trim(), templateEntriesMap);
                   if (!suggestion || suggestion === form.name?.trim()) return null;
                   return (
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-xs text-slate-500">
                       {t.templateSuggestionHint} "{suggestion}" —{" "}
                       <button
                         type="button"
@@ -2542,13 +2538,13 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                     all my accounts?"). */}
                 {!editingIdRef.current && form.code.trim() && (
                   parentCandidates.length < availableParents.length ? (
-                    <span className="text-[10px] text-slate-500">{t.parentFilteredHint}</span>
+                    <span className="text-xs text-slate-500">{t.parentFilteredHint}</span>
                   ) : null
                 )}
                 {!editingIdRef.current &&
                   getSuggestedParent(form.code.trim(), rows)?.id != null &&
                   String(getSuggestedParent(form.code.trim(), rows).id) === String(form.parentId) && (
-                    <span className="text-[10px] text-emerald-600">{t.parentAutoSelectedHint}</span>
+                    <span className="text-xs text-emerald-600">{t.parentAutoSelectedHint}</span>
                   )}
               </Field>
 
@@ -2588,7 +2584,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                   ))}
                 </select>
                 {form.parentId && (
-                  <span className="text-[10px] text-amber-700">{t.classInheritedHint}</span>
+                  <span className="text-xs text-amber-700">{t.classInheritedHint}</span>
                 )}
               </Field>
 
@@ -2610,7 +2606,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                   <option value="C">C - {t.credit}</option>
                 </select>
                 {form.accountClass && (
-                  <span className="text-[10px] text-slate-500">{t.natureSuggestedHint}</span>
+                  <span className="text-xs text-slate-500">{t.natureSuggestedHint}</span>
                 )}
               </Field>
 
@@ -2681,7 +2677,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                       </option>
                     ))}
                   </select>
-                  <span className="text-[10px] text-amber-700">{t.financialStatementAutoHint}</span>
+                  <span className="text-xs text-amber-700">{t.financialStatementAutoHint}</span>
                 </Field>
               </div>
 
@@ -2694,7 +2690,6 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                     checked={form.postingAccount}
                     onChange={handleChange}
                     label={t.postingAccount}
-                    color="blue"
                     disabled={editingAccountHasChildren}
                   />
                   {/* FIX: this account has sub-accounts — the backend
@@ -2712,14 +2707,12 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                   checked={form.requiresThirdParty}
                   onChange={handleChange}
                   label={t.requiresThirdParty}
-                  color="blue"
                 />
                 <Toggle
                   name="requiresCostCenter"
                   checked={form.requiresCostCenter}
                   onChange={handleChange}
                   label={t.requiresCostCenter}
-                  color="blue"
                 />
               </div>
 
@@ -2736,62 +2729,19 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                     checked={keepCreatingAfterSave}
                     onChange={(e) => setKeepCreatingAfterSave(e.target.checked)}
                     label={t.keepCreatingLabel}
-                    color="emerald"
                   />
-                  <p className="text-[10px] text-slate-500">{t.keepCreatingHint}</p>
+                  <p className="text-xs text-slate-500">{t.keepCreatingHint}</p>
                 </div>
               )}
 
-              <div className="md:col-span-2 flex gap-3 pt-4">
-                <Button type="submit" variant="primary" size="lg" fullWidth>
-                  {editingIdRef.current ? t.update : t.save}
-                </Button>
-                <Button type="button" variant="secondary" size="lg" fullWidth onClick={closePanel}>
-                  {t.cancel}
-                </Button>
-              </div>
-            </form>
           </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
 }
 
-const inputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent`;
-
-function Field({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-        {label}
-      </label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
-
-function Toggle({ name, checked, onChange, label, color = "blue", disabled = false }) {
-  const colors = { blue: "bg-blue-600", emerald: "bg-emerald-500" };
-  return (
-    <label className={`flex items-center gap-3 select-none ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
-      <div className="relative">
-        <input
-          type="checkbox"
-          name={name}
-          checked={checked}
-          onChange={onChange}
-          disabled={disabled}
-          className="peer sr-only"
-        />
-        <div className={`w-11 h-6 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-700 peer-focus-visible:ring-offset-2 ${checked ? colors[color] : "bg-slate-200"}`} />
-        <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
-      </div>
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-    </label>
-  );
-}
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const inputCls = (err) => inputClass(Boolean(err));
 
 export default ChartOfAccountsPage;
