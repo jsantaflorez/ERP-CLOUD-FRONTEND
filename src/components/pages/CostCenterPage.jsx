@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Drawer, { DrawerActions } from "../ui/Drawer";
+import Field from "../ui/Field";
+import Toggle from "../ui/Toggle";
+import { inputClass } from "../ui/tokens";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
 import {
@@ -397,35 +401,31 @@ function CostCenterPage({ language = "es" }) {
 
       {/* ── Lateral Entry Drawer Panel ── */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-md bg-white shadow-2xl overflow-y-auto flex flex-col">
+        <Drawer
+          title={`${editingIdRef.current ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          size="md"
+          onSubmit={handleSave}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={editingIdRef.current ? t.update : t.save} cancelLabel={t.cancel} onCancel={closePanel} />}
+        >
+          <div className="flex flex-col gap-5">
 
-            <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingIdRef.current ? t.edit : t.new} — {t.title}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button type="button" aria-label="Esc" title="Esc" onClick={closePanel} className="text-slate-500 hover:text-slate-700 text-2xl leading-none">×</button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 px-8 py-6 flex flex-col gap-5">
-
-              <CcField label={t.code} error={errors.code}>
+              <Field label={t.code} error={errors.code}>
                 <input name="code" value={form.code} onChange={handleChange}
-                  placeholder="Ej: 10-01" className={ccInputCls(errors.code)} />
-              </CcField>
+                  placeholder="Ej: 10-01" className={inputCls(errors.code)} />
+              </Field>
 
-              <CcField label={t.name} error={errors.name}>
+              <Field label={t.name} error={errors.name}>
                 <input name="name" value={form.name} onChange={handleChange}
-                  placeholder="Ej: Gerencia" className={ccInputCls(errors.name)} />
-              </CcField>
+                  placeholder="Ej: Gerencia" className={inputCls(errors.name)} />
+              </Field>
 
-              <CcField label={t.parent}>
+              <Field label={t.parent}>
                 <select name="parentId" value={form.parentId} onChange={handleChange}
-                  className={ccInputCls()}>
+                  className={inputCls()}>
                   <option value="">{t.noParent}</option>
                   {rows
                     // FIX: previously only excluded the record being edited
@@ -444,7 +444,7 @@ function CostCenterPage({ language = "es" }) {
                       <option key={r.id} value={r.id}>{r.code} — {r.name}</option>
                     ))}
                 </select>
-              </CcField>
+              </Field>
 
               {/* Warn (non-blocking) when the chosen parent currently allows
                   movement — assigning this record as its child would make
@@ -460,12 +460,11 @@ function CostCenterPage({ language = "es" }) {
               <div className="flex gap-6 pt-2">
                 {/* 2026-12-04: "Activo" solo desde la fila. */}
                 <div className="flex flex-col gap-1">
-                  <CcToggle
+                  <Toggle
                     name="allowsMovement"
                     checked={form.allowsMovement}
                     onChange={handleChange}
                     label={t.allowsMovement}
-                    color="blue"
                     disabled={editingIdRef.current != null && hasChildren(editingIdRef.current, rows)}
                   />
                   {/* FIX: this record has children — the backend rejects
@@ -480,49 +479,14 @@ function CostCenterPage({ language = "es" }) {
                 </div>
               </div>
 
-              <div className="flex gap-3 pt-4 mt-auto">
-                <Button type="submit" variant="primary" size="lg" fullWidth>
-                  {editingIdRef.current ? t.update : t.save}
-                </Button>
-                <Button type="button" variant="secondary" size="lg" fullWidth onClick={closePanel}>
-                  {t.cancel}
-                </Button>
-              </div>
-
-            </form>
           </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
 }
 
-// ── Local Helpers UI Elements ──────────────────────────────────────────────────
-const ccInputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent`;
-
-function CcField({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
-
-function CcToggle({ name, checked, onChange, label, color = "blue", disabled = false }) {
-  const colors = { blue: "bg-blue-600", emerald: "bg-emerald-500" };
-  return (
-    <label className={`flex items-center gap-3 select-none ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
-      <div className="relative">
-        <input type="checkbox" name={name} checked={checked} onChange={onChange} disabled={disabled} className="peer sr-only" />
-        <div className={`w-11 h-6 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-700 peer-focus-visible:ring-offset-2 ${checked ? colors[color] : "bg-slate-200"}`} />
-        <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
-      </div>
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-    </label>
-  );
-}
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const inputCls = (err) => inputClass(Boolean(err));
 
 export default CostCenterPage;

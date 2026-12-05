@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Drawer, { DrawerActions } from "../ui/Drawer";
+import Field from "../ui/Field";
+import Toggle from "../ui/Toggle";
+import { inputClass } from "../ui/tokens";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
 import {
@@ -545,25 +549,17 @@ function TaxPage({ language = "es" }) {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto flex flex-col">
-            <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingIdRef.current ? t.edit : t.new} — {t.title}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button
-                type="button" aria-label="Esc" title="Esc" onClick={closePanel}
-                className="text-slate-500 hover:text-slate-700 text-2xl leading-none"
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 px-8 py-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <Drawer
+          title={`${editingIdRef.current ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          size="lg"
+          onSubmit={handleSave}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={editingIdRef.current ? t.update : t.save} cancelLabel={t.cancel} onCancel={closePanel} />}
+        >
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <Field label={t.code} error={errors.code}>
                 <input
                   name="code"
@@ -627,7 +623,7 @@ function TaxPage({ language = "es" }) {
                 />
                 {form.category && TYPE_SUGGESTIONS[form.category] && (
                   <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span className="text-[10px] text-slate-500">{t.typeSuggestionsHint}</span>
+                    <span className="text-xs text-slate-500">{t.typeSuggestionsHint}</span>
                     {TYPE_SUGGESTIONS[form.category].map((suggestion) => (
                       <button
                         key={suggestion}
@@ -657,7 +653,7 @@ function TaxPage({ language = "es" }) {
                   <option value="C">C - {t.credit}</option>
                 </select>
                 {form.accountId && (
-                  <span className="text-[10px] text-slate-500">{t.signSuggestedHint}</span>
+                  <span className="text-xs text-slate-500">{t.signSuggestedHint}</span>
                 )}
               </Field>
 
@@ -671,9 +667,10 @@ function TaxPage({ language = "es" }) {
                     step="0.0001"
                     min="0"
                     placeholder="Ej: 19 o 0.966"
-                    className={`${inputCls(errors.rate)} font-mono pr-6`}
+                    aria-label={t.rate}
+                    className={`${inputCls(errors.rate)} font-mono pr-8`}
                   />
-                  <span className="pointer-events-none absolute right-1 bottom-3 text-sm text-slate-500">
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
                     %
                   </span>
                 </div>
@@ -721,60 +718,20 @@ function TaxPage({ language = "es" }) {
                   checked={form.requiresBase}
                   onChange={handleChange}
                   label={t.requiresBase}
-                  color="blue"
                 />
               </div>
 
-              <div className="md:col-span-2 flex gap-3 pt-4">
-                <Button type="submit" variant="primary" size="lg" fullWidth>
-                  {editingIdRef.current ? t.update : t.save}
-                </Button>
-                <Button type="button" variant="secondary" size="lg" fullWidth onClick={closePanel}>
-                  {t.cancel}
-                </Button>
-              </div>
-            </form>
           </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
 }
 
-const inputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent`;
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const inputCls = (err) => inputClass(Boolean(err));
 
-function Field({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-        {label}
-      </label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
 
-function Toggle({ name, checked, onChange, label, color = "blue" }) {
-  const colors = { blue: "bg-blue-600", emerald: "bg-emerald-500" };
-  return (
-    <label className="flex items-center gap-3 cursor-pointer select-none">
-      <div className="relative">
-        <input
-          type="checkbox"
-          name={name}
-          checked={checked}
-          onChange={onChange}
-          className="peer sr-only"
-        />
-        <div className={`w-11 h-6 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-700 peer-focus-visible:ring-offset-2 ${checked ? colors[color] : "bg-slate-200"}`} />
-        <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
-      </div>
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-    </label>
-  );
-}
 
 
 export default TaxPage;

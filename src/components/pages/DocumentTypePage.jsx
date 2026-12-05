@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Drawer, { DrawerActions } from "../ui/Drawer";
+import Field from "../ui/Field";
+import Toggle from "../ui/Toggle";
+import { inputClass, labelClass } from "../ui/tokens";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
 import {
@@ -488,21 +492,17 @@ function DocumentTypePage({ language = "es" }) {
 
       {/* ── Lateral Entry Drawer Panel ── */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-xl bg-white shadow-2xl overflow-y-auto flex flex-col">
-
-            <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-8 py-5 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingId ? t.edit : t.new} — {t.title}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button type="button" aria-label="Esc" title="Esc" onClick={closePanel} className="text-slate-500 hover:text-slate-700 text-2xl leading-none">×</button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 px-8 py-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <Drawer
+          title={`${editingId ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          size="lg"
+          onSubmit={handleSave}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={editingId ? t.update : t.save} cancelLabel={t.cancel} onCancel={closePanel} />}
+        >
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 
               <Field label={t.code} error={errors.code}>
                 <input name="code" value={form.code} onChange={handleChange}
@@ -536,7 +536,7 @@ function DocumentTypePage({ language = "es" }) {
                   min="0" readOnly={!!editingId}
                   className={`${inputCls(errors.currentConsecutive)} font-mono ${editingId ? "opacity-60 cursor-not-allowed" : ""}`} />
                 {editingId && (
-                  <span className="text-[10px] text-amber-700">{t.consecutiveLockedHint}</span>
+                  <span className="text-xs text-amber-700">{t.consecutiveLockedHint}</span>
                 )}
               </Field>
 
@@ -551,21 +551,11 @@ function DocumentTypePage({ language = "es" }) {
 
               <div className="md:col-span-2 flex gap-6">
                 {/* 2026-12-04: "Activo" solo desde la fila. */}
-                <Toggle name="isAccounting" checked={form.isAccounting} onChange={handleChange} label={t.accounting}  color="blue" />
+                <Toggle name="isAccounting" checked={form.isAccounting} onChange={handleChange} label={t.accounting} />
               </div>
 
-              <div className="md:col-span-2 flex gap-3 pt-4">
-                <Button type="submit" variant="primary" size="lg" fullWidth>
-                  {editingId ? t.update : t.save}
-                </Button>
-                <Button type="button" variant="secondary" size="lg" fullWidth onClick={closePanel}>
-                  {t.cancel}
-                </Button>
-              </div>
-
-            </form>
           </div>
-        </div>
+        </Drawer>
       )}
 
       {/* NEW: dedicated "Ajustar Consecutivo" panel — separate from the
@@ -597,7 +587,7 @@ function DocumentTypePage({ language = "es" }) {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                <label htmlFor="dt-new-consecutive" className={labelClass}>
                   {t.newConsecutiveLabel}
                 </label>
                 <input
@@ -605,11 +595,12 @@ function DocumentTypePage({ language = "es" }) {
                   value={newConsecutiveValue}
                   onChange={(e) => { setNewConsecutiveValue(e.target.value); setConsecutiveError(""); }}
                   min={adjustingItem.currentConsecutive}
-                  className={`w-full border-b-2 ${consecutiveError ? "border-red-400" : "border-gray-100"} p-3 text-sm font-mono outline-none focus:border-blue-500 transition-colors bg-transparent`}
+                  id="dt-new-consecutive"
+                  className={`${inputCls(consecutiveError)} font-mono`}
                   autoFocus
                 />
                 {consecutiveError && (
-                  <span className="text-[10px] text-red-700">{consecutiveError}</span>
+                  <span className="text-xs font-medium text-red-700">{consecutiveError}</span>
                 )}
               </div>
 
@@ -630,31 +621,9 @@ function DocumentTypePage({ language = "es" }) {
 }
 
 // ── Local Helpers UI Elements ──────────────────────────────────────────────────
-const inputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent`;
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const inputCls = (err) => inputClass(Boolean(err));
 
-function Field({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
 
-function Toggle({ name, checked, onChange, label, color = "blue" }) {
-  const colors = { blue: "bg-blue-600", emerald: "bg-emerald-500" };
-  return (
-    <label className="flex items-center gap-3 cursor-pointer select-none">
-      <div className="relative">
-        <input type="checkbox" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
-        <div className={`w-11 h-6 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-700 peer-focus-visible:ring-offset-2 ${checked ? colors[color] : "bg-slate-200"}`} />
-        <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-5" : ""}`} />
-      </div>
-      <span className="text-sm font-medium text-slate-600">{label}</span>
-    </label>
-  );
-}
 
 export default DocumentTypePage;
