@@ -32,6 +32,7 @@ import AccountingPeriodPage from "./AccountingPeriodPage";
 import TaxDetailPage from "./TaxDetailPage";
 import IncompleteMovementsPage from "./IncompleteMovementsPage";
 import ValueSearchPage from "./ValueSearchPage";
+import AuditLogPage from "./AuditLogPage";
 // Certificados de Retencion (2026-11-07) -- see
 // claude/propuesta-certificados-retencion-2026-11-07.md.
 import WithholdingCertificatePage from "./WithholdingCertificatePage";
@@ -291,7 +292,8 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   const canCompanySettings = can(P.COMPANY_SETTINGS);
   const canImports = can(P.IMPORT_RUN, P.COA_RESET);
   const canUsers = can(P.USER_ADMIN);
-  const showAdminSection = canPeriods || canCompanySettings || canImports || canUsers;
+  const canAuditLog = can(P.AUDIT_VIEW);
+  const showAdminSection = canPeriods || canCompanySettings || canImports || canUsers || canAuditLog;
 
   // F8 (ver comentario junto a newEntryRequest). Se registra aparte del
   // listener de F1 porque depende de la vista activa y del rol.
@@ -465,6 +467,11 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               {canUsers && (
               <NavItem active={activeView === "users"} onClick={() => changeView("users")}>
                 {t.navUsers}
+              </NavItem>
+              )}
+              {canAuditLog && (
+              <NavItem active={activeView === "auditLog"} onClick={() => changeView("auditLog")}>
+                {t.navAuditLog}
               </NavItem>
               )}
             </>
@@ -650,6 +657,10 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
 
         {activeView === "users" && (
           <UserManagementPage language={language} currentUser={user} />
+        )}
+
+        {activeView === "auditLog" && (
+          <AuditLogPage language={language} />
         )}
       </main>
       {shortcutsHelp && (

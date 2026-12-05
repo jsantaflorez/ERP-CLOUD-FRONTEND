@@ -28,6 +28,7 @@ export const P = {
   REPORT_VIEW: "REPORT_VIEW",
   COMPANY_SETTINGS: "COMPANY_SETTINGS",
   USER_ADMIN: "USER_ADMIN",
+  AUDIT_VIEW: "AUDIT_VIEW", // V18 (bitácora): solo Administrador
 };
 
 const ALL = Object.values(P);
