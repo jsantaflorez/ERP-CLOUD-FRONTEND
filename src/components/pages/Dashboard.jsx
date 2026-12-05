@@ -90,6 +90,9 @@ const REPORT_GROUPS = [
 ];
 const REPORT_VIEWS = REPORT_GROUPS.flatMap((group) => group.views.map((v) => v.view));
 
+// UI 2026-12-05 (rediseño sidebar): fondo slate-800 (gris oscuro corporativo,
+// menos choque contra el panel claro que el slate-900 casi negro), grupos
+// como micro-etiquetas y un único set de clases para todos los ítems.
 // UI 2026-11-10 (revisión sidebar): un solo componente para todos los
 // ítems del menú, en lugar de ~20 botones con las mismas clases copiadas.
 //  - Inactivo: texto gris claro directo sobre el fondo (sin "píldora");
@@ -100,19 +103,23 @@ const REPORT_VIEWS = REPORT_GROUPS.flatMap((group) => group.views.map((v) => v.v
 //  - aria-current="page" sincroniza el estado visual con el accesible.
 //  - expanded !== undefined -> se comporta como encabezado plegable
 //    (aria-expanded + chevron); hasActiveChild lo resalta en blanco.
+// Mismo padding horizontal (px-3) en todos los niveles; solo cambia el alto
+// y el tamaño de letra según la profundidad.
 const NAV_SIZES = {
   md: "py-2 text-sm",
   sm: "py-1.5 text-[13px]",
   xs: "py-1.5 text-xs",
 };
+// Línea guía de los submenús de Reportes (antes repetida en dos lugares).
+const NAV_SUBTREE = "ml-3 flex flex-col gap-0.5 border-l border-slate-600/50 pl-2";
 
 function NavItem({ active = false, onClick, children, size = "md", expanded, hasActiveChild = false, title, shortcut }) {
   const isToggle = expanded !== undefined;
   const state = active
-    ? "bg-blue-500/15 font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-blue-500"
+    ? "bg-white/[0.08] font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-blue-400"
     : hasActiveChild
-      ? "font-medium text-white hover:bg-white/5"
-      : "text-slate-300 hover:bg-white/5 hover:text-white";
+      ? "font-medium text-white hover:bg-white/[0.04]"
+      : "text-slate-300 hover:bg-white/[0.04] hover:text-white";
 
   return (
     <button
@@ -144,11 +151,13 @@ function NavItem({ active = false, onClick, children, size = "md", expanded, has
   );
 }
 
-// Encabezado de sección del menú: agrupa sin volver a las cajas.
-// slate-400 sobre slate-900 = 6.9:1 (AA para texto pequeño).
+// Encabezado de sección del menú (OPERACIÓN, CATÁLOGOS, ADMINISTRACIÓN):
+// micro-etiqueta de categoría -- más pequeña, tracking amplio y en gris medio,
+// para que no compita con los enlaces. Separa por aire (pt-6), sin cajas.
+// slate-400 sobre slate-800 = 5.7:1 (AA para texto pequeño).
 function NavSectionLabel({ children }) {
   return (
-    <p className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+    <p className="select-none px-3 pb-1.5 pt-6 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
       {children}
     </p>
   );
@@ -335,7 +344,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
           h-screen). Solo la lista de opciones se desplaza, así "Cerrar sesión"
           siempre está visible abajo, sin importar el largo de la página ni
           cuántos submenús de Reportes estén abiertos. */}
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-slate-900 px-3 py-4 text-white">
+      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-700/60 bg-slate-800 px-3 py-4 text-white">
         {/* UI 2026-11-10: marca compacta en una fila (antes logo de 64px
             centrado + idiomas arriba). Libera ~90px de alto para el menú. */}
         <div className="mb-4 flex items-center gap-3 px-2">
@@ -381,7 +390,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               )}
 
               {canViewReports && reportsMenuExpanded && (
-                <div className="ml-3 flex flex-col gap-0.5 border-l border-slate-700/70 pl-2">
+                <div className={NAV_SUBTREE}>
                   {REPORT_GROUPS.map((group) => {
                     const groupHasActiveView = group.views.some((v) => v.view === activeView);
                     const groupExpanded = openReportGroupKeys[group.key] || groupHasActiveView;
@@ -397,7 +406,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                         </NavItem>
 
                         {groupExpanded && (
-                          <div className="ml-3 flex flex-col gap-0.5 border-l border-slate-700/70 pl-2">
+                          <div className={NAV_SUBTREE}>
                             {group.views.map((item) => (
                               <NavItem
                                 key={item.view}
@@ -488,7 +497,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
         {/* PIE: idioma + cerrar sesión, siempre visibles (2026-11-04).
             UI 2026-11-10: "Cerrar sesión" pasa de bloque rojo sólido a acción
             discreta; el rojo aparece solo al pasar el cursor. */}
-        <div className="mt-3 flex shrink-0 items-center gap-2 border-t border-slate-800 pt-3">
+        <div className="mt-3 flex shrink-0 items-center gap-2 border-t border-slate-700/60 pt-3">
           <button
             type="button"
             onClick={handleLogout}
