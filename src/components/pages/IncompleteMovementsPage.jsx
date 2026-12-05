@@ -75,6 +75,10 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
       value: "Valor",
       actions: "Acción",
       edit: "Editar",
+      view: "Ver",
+      periodClosed: "Período cerrado",
+      periodClosedHint: "Este movimiento está en un período cerrado: para corregirlo, reabra el período en Períodos Contables.",
+      closedNotice: (n) => `${n} movimiento(s) están en períodos cerrados. Para corregirlos hay que reabrir el período en Períodos Contables; mientras tanto solo se pueden ver.`,
       missingThirdParty: "Falta Tercero",
       missingCostCenter: "Falta Centro de Costo",
       missingBoth: "Falta Tercero y Centro de Costo",
@@ -102,6 +106,10 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
       value: "Value",
       actions: "Action",
       edit: "Edit",
+      view: "View",
+      periodClosed: "Closed period",
+      periodClosedHint: "This movement is in a closed period: to fix it, reopen the period in Accounting Periods.",
+      closedNotice: (n) => `${n} movement(s) are in closed periods. To fix them, reopen the period in Accounting Periods; meanwhile they can only be viewed.`,
       missingThirdParty: "Missing Third Party",
       missingCostCenter: "Missing Cost Center",
       missingBoth: "Missing Third Party and Cost Center",
@@ -158,10 +166,12 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
     }
   };
 
-  const handleEdit = (journalEntryId) => {
+  // 2026-12-05: a line in a closed period opens read-only (it could not be saved anyway).
+  const handleEdit = (journalEntryId, readOnly = false) => {
     setEditingEntryId(journalEntryId);
-    onEditEntry?.(journalEntryId);
+    onEditEntry?.(journalEntryId, { readOnly });
   };
+  const closedLines = (report?.lines || []).filter((l) => l.periodOpen === false).length;
 
   // --- Export (2026-11-01, user request) -- a simple flat list, same
   // single-table pattern as TrialBalancePage. The "Accion" (Editar)
@@ -305,6 +315,12 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
             </div>
           )}
 
+          {closedLines > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {t.closedNotice(closedLines)}
+            </div>
+          )}
+
           {report.lines?.length > 0 && (
             <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
               <div className="overflow-x-auto">
@@ -331,6 +347,11 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
                           <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-700 border border-amber-200">
                             {inconsistencyLabel(line)}
                           </span>
+                          {line.periodOpen === false && (
+                            <span title={t.periodClosedHint} className="ml-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-600 border border-slate-200">
+                              {t.periodClosed}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-2.5 text-right font-semibold text-slate-800">
                           {formatAmount(line.amount)}{" "}
@@ -341,9 +362,10 @@ function IncompleteMovementsPage({ language = "es", onEditEntry }) {
                             variant="ghost"
                             size="sm"
                             disabled={editingEntryId === line.journalEntryId}
-                            onClick={() => handleEdit(line.journalEntryId)}
+                            onClick={() => handleEdit(line.journalEntryId, line.periodOpen === false)}
+                            title={line.periodOpen === false ? t.periodClosedHint : undefined}
                           >
-                            {t.edit}
+                            {line.periodOpen === false ? t.view : t.edit}
                           </Button>
                         </td>
                       </tr>

@@ -238,7 +238,7 @@ function formatDateDMY(iso) {
 // session's permissions; this just hides what would end in a 403.
 // canCreateEntries (2026-11-19): false for the read-only profile (Consulta):
 // no Nuevo comprobante, no Duplicar, no Insert/F8.
-function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenEntryIdHandled, newEntryRequest, onNewEntryRequestHandled, canEditEntries = false, canAnnulEntries = false, canCreateEntries = false }) {
+function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, openEntryReadOnly = false, onOpenEntryIdHandled, newEntryRequest, onNewEntryRequestHandled, canEditEntries = false, canAnnulEntries = false, canCreateEntries = false }) {
   const [view, setView] = useState("list"); // "list" | "form"
 
   // List/search state
@@ -1083,10 +1083,11 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenE
   // rather than folded together since the two differ on exactly that
   // point (pre- vs post-fetch guard) and on which pieces of the id they
   // start from.
-  const openEditEntryById = async (id) => {
+  const openEditEntryById = async (id, readOnly = false) => {
     // Bloque 0.8: without permission to edit, the cross-navigation from
     // the reports opens the read-only detail instead of the edit form.
-    if (!canEditEntries) {
+    // 2026-12-05: also when the report asks for it (closed period).
+    if (!canEditEntries || readOnly) {
       try {
         const response = await api.get(`/v1/journal-entries/${id}`);
         if (response.data?.data) setViewingEntry(response.data.data);
@@ -1144,7 +1145,7 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, onOpenE
   // time it runs, same as openEditEntry does.
   useEffect(() => {
     if (!openEntryId) return;
-    openEditEntryById(openEntryId);
+    openEditEntryById(openEntryId, openEntryReadOnly);
     onOpenEntryIdHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openEntryId]);

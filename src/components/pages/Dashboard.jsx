@@ -116,7 +116,8 @@ const NAV_SIZES = {
 const NAV_SUBTREE = "ml-3 flex flex-col gap-0.5 border-l border-slate-600/50 pl-2";
 
 // badge: número a la derecha (p. ej. solicitudes con error en "Pendientes por contabilizar").
-function NavItem({ active = false, onClick, children, size = "md", expanded, hasActiveChild = false, title, shortcut, badge }) {
+// dot: punto rojo en un encabezado plegable cuando algo de adentro tiene badge.
+function NavItem({ active = false, onClick, children, size = "md", expanded, hasActiveChild = false, title, shortcut, badge, dot = false }) {
   const isToggle = expanded !== undefined;
   const state = active
     ? "bg-white/[0.08] font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-blue-400"
@@ -138,6 +139,7 @@ function NavItem({ active = false, onClick, children, size = "md", expanded, has
       {badge ? (
         <span className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span>
       ) : null}
+      {dot && !badge ? <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" aria-hidden="true" /> : null}
       {shortcut && !isToggle && (
         <kbd className="shrink-0 rounded border border-slate-600 px-1 font-sans text-[10px] font-medium text-slate-400" aria-hidden="true">
           {shortcut}
@@ -280,7 +282,11 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   //  - Ignora la tecla sostenida (e.repeat).
   const [newEntryRequest, setNewEntryRequest] = useState(0);
   const [kbdNotice, setKbdNotice] = useState(null);
-  const handleEditEntryFromReport = (entryId) => {
+  // opts.readOnly (2026-12-05): el reporte pide solo ver el comprobante
+  // (p. ej. un movimiento incompleto de un período cerrado).
+  const [pendingEntryReadOnly, setPendingEntryReadOnly] = useState(false);
+  const handleEditEntryFromReport = (entryId, opts = {}) => {
+    setPendingEntryReadOnly(Boolean(opts.readOnly));
     setPendingEditEntryId(entryId);
     setActiveView("journalEntry");
   };
@@ -322,6 +328,24 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   const failedPostings = postingCounts?.FAILED || 0;
   const canCreateEntries = can(P.JOURNAL_ENTRY_CREATE);
   const canViewReports = can(P.REPORT_VIEW);
+
+  // 2026-12-05: luz roja de "Movimientos incompletos" (líneas a las que les
+  // falta el tercero o el centro de costo que su cuenta exige hoy). Se
+  // cuenta al entrar, al cambiar de pantalla (por si se acaba de corregir un
+  // comprobante) y cada 5 minutos; es solo un COUNT en el servidor.
+  const [incompleteCount, setIncompleteCount] = useState(0);
+  useEffect(() => {
+    if (!canViewReports) return undefined;
+    let cancelled = false;
+    const refresh = () => api.get("/v1/reports/incomplete-movements/count")
+      .then((res) => { if (!cancelled) setIncompleteCount(Number(res.data?.data) || 0); })
+      .catch(() => {});
+    refresh();
+    const id = setInterval(refresh, 300000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [canViewReports, activeView]);
+  const reportBadges = { incompleteMovements: incompleteCount };
+  const groupHasBadge = (group) => group.views.some((v) => reportBadges[v.view] > 0);
   // Catálogos: se muestran a quien puede mantenerlos (el perfil Consulta no
   // los ve en el menú, como antes; los consulta dentro de documentos y reportes).
   const canEditChart = can(P.ACCOUNT_PLAN_CREATE, P.ACCOUNT_PLAN_UPDATE);
@@ -416,6 +440,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                 onClick={() => setReportsMenuOpen((o) => !o)}
                 expanded={reportsMenuExpanded}
                 hasActiveChild={isReportView}
+                dot={REPORT_GROUPS.some(groupHasBadge)}
               >
                 {t.navReports}
               </NavItem>
@@ -433,6 +458,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                           onClick={() => toggleReportGroup(group.key)}
                           expanded={groupExpanded}
                           hasActiveChild={groupHasActiveView}
+                          dot={groupHasBadge(group)}
                         >
                           {t[group.labelKey]}
                         </NavItem>
@@ -445,6 +471,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                                 size="xs"
                                 active={activeView === item.view}
                                 onClick={() => changeView(item.view)}
+                                badge={reportBadges[item.view] || undefined}
                               >
                                 {t[item.labelKey]}
                               </NavItem>
@@ -594,6 +621,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
             language={language}
             onDirtyChange={setJournalEntryDirty}
             openEntryId={pendingEditEntryId}
+            openEntryReadOnly={pendingEntryReadOnly}
             onOpenEntryIdHandled={() => setPendingEditEntryId(null)}
             newEntryRequest={newEntryRequest}
             onNewEntryRequestHandled={() => setNewEntryRequest(0)}
