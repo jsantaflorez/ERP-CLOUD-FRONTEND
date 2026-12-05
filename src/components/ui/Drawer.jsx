@@ -3,8 +3,8 @@
 // y el formulario se desliza a la derecha, sin perder el contexto.
 //
 // Una sola estructura para todas las pantallas:
-//   encabezado (título + cerrar) · franja de atajos · cuerpo con scroll ·
-//   pie fijo con las acciones (Guardar / Cancelar).
+//   encabezado (título + cerrar) · franja de atajos · [pestañas] ·
+//   cuerpo con scroll · pie fijo con las acciones (Guardar / Cancelar).
 // Con onSubmit, cuerpo y pie van dentro de un <form>: Enter/Ctrl+Enter de
 // useFormKeyboard siguen funcionando igual (el form vive dentro de panelRef).
 import PropTypes from "prop-types";
@@ -14,7 +14,7 @@ import { KeyboardHints } from "./tableKit";
 const WIDTHS = { md: "max-w-md", lg: "max-w-xl", xl: "max-w-3xl" };
 
 export default function Drawer({
-  title, subtitle, onClose, panelRef, hints, size = "lg", onSubmit, footer, children,
+  title, subtitle, onClose, panelRef, hints, toolbar, size = "lg", onSubmit, footer, children,
   closeLabel = "Cerrar", layer = "z-50",
 }) {
   const Body = onSubmit ? "form" : "div";
@@ -52,6 +52,8 @@ export default function Drawer({
           </div>
         )}
 
+        {toolbar}
+
         <Body onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
           {footer && (
@@ -70,6 +72,7 @@ Drawer.propTypes = {
   onClose: PropTypes.func.isRequired,
   panelRef: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
   hints: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.string)),
+  toolbar: PropTypes.node,
   size: PropTypes.oneOf(["md", "lg", "xl"]),
   onSubmit: PropTypes.func,
   footer: PropTypes.node,
@@ -98,4 +101,40 @@ DrawerActions.propTypes = {
   onCancel: PropTypes.func.isRequired,
   loading: PropTypes.bool,
   disabled: PropTypes.bool,
+};
+
+// Pestañas del panel (p. ej. Terceros: Básico / Ubicación / Contable), para
+// el slot "toolbar" del Drawer. hasError(id) marca con un punto rojo la
+// pestaña que tiene un campo con error.
+export function DrawerTabs({ tabs, active, onChange, hasError }) {
+  return (
+    <div role="tablist" className="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 px-6">
+      {tabs.map((tab) => {
+        const selected = tab.id === active;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(tab.id)}
+            className={`relative -mb-px border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
+              selected ? "border-blue-700 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {tab.label}
+            {hasError?.(tab.id) && (
+              <span className="absolute right-0.5 top-1.5 h-2 w-2 rounded-full bg-red-600" aria-hidden="true" />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+DrawerTabs.propTypes = {
+  tabs: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.string, label: PropTypes.node })).isRequired,
+  active: PropTypes.string,
+  onChange: PropTypes.func.isRequired,
+  hasError: PropTypes.func,
 };

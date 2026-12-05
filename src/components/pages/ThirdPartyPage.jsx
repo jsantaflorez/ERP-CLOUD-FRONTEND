@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react"; // CHANGED (2026-11-01): useMemo no longer needed -- filtering moved server-side
+import Drawer, { DrawerActions, DrawerTabs } from "../ui/Drawer";
+import Field from "../ui/Field";
+import { inputClass, labelClass } from "../ui/tokens";
 import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
 import {
@@ -677,6 +680,13 @@ const loadCatalogs = async () => {
   };
 
   // Helper: does a given tab contain any of the current errors?
+  // Pestañas del panel (crear/editar y Ver).
+  const tabs = [
+    { id: "basic", label: t.tabBasic },
+    { id: "location", label: t.tabLocation },
+    { id: "accounting", label: t.tabAccounting },
+  ];
+
   const tabHasError = (tabId) =>
     Object.keys(errors).some((field) => FIELD_TAB_MAP[field] === tabId);
 
@@ -1251,50 +1261,17 @@ const loadCatalogs = async () => {
 
       {/* Contextual Side Panel Form Container */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closePanel} />
-          <div ref={panelRef} role="dialog" aria-modal="true" aria-label={t.title} className="relative h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
-
-            {/* Modal Heading Context Group */}
-            <div className="bg-white border-b border-slate-100 px-8 py-4 flex items-center justify-between">
-              <div className="min-w-0">
-                <h2 className="text-xl font-black text-slate-800">
-                {editingIdRef.current ? t.edit : t.new}
-              </h2>
-                <KeyboardHints items={FORM_HINTS[language] || FORM_HINTS.es} className="mt-1" />
-              </div>
-              <button type="button" aria-label="Esc" title="Esc" onClick={closePanel} className="text-slate-500 hover:text-slate-700 text-2xl">×</button>
-            </div>
-
-            {/* Horizontal Segmented Navigation Tab Menu */}
-            <div className="flex border-b border-slate-100 bg-slate-50 px-8 overflow-x-auto whitespace-nowrap">
-              {[
-                { id: "basic", label: t.tabBasic },
-                { id: "location", label: t.tabLocation },
-                { id: "accounting", label: t.tabAccounting }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative border-b-2 px-4 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
-                    activeTab === tab.id ? "border-blue-500 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-600"
-                  }`}
-                >
-                  {tab.label}
-                  {/* NEW: red dot indicator when this tab has an invalid field */}
-                  {tabHasError(tab.id) && (
-                    <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500" />
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Form Fields Scroller Section */}
-
-                        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-8 flex flex-col">
-                          {/* Dynamic container with minimum height to prevent layout shifts or collapses  */}
-                          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 flex-1 auto-rows-max">
+        <Drawer
+          title={`${editingIdRef.current ? t.edit : t.new} — ${t.title}`}
+          onClose={closePanel}
+          panelRef={panelRef}
+          hints={FORM_HINTS[language] || FORM_HINTS.es}
+          toolbar={<DrawerTabs tabs={tabs} active={activeTab} onChange={setActiveTab} hasError={tabHasError} />}
+          onSubmit={handleSave}
+          closeLabel={t.cancel}
+          footer={<DrawerActions submitLabel={editingIdRef.current ? t.update : t.save} cancelLabel={t.cancel} onCancel={closePanel} loading={isSaving} />}
+        >
+                          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 auto-rows-max">
 
                             {/* TAB SECTION 1: BASIC METADATA DATA */}
                             {activeTab === "basic" && (
@@ -1474,18 +1451,7 @@ const loadCatalogs = async () => {
                            )}
                           </div>
 
-                          {/* Lower Operational Control Buttons Group - Separado con mt-auto e hilos independientes */}
-                          <div className="flex gap-3 pt-6 border-t border-slate-100 mt-8">
-                            <Button type="submit" variant="primary" size="lg" fullWidth loading={isSaving}>
-                              {editingIdRef.current ? t.update : t.save}
-                            </Button>
-                            <Button type="button" variant="secondary" size="lg" fullWidth onClick={closePanel} disabled={isSaving}>
-                              {t.cancel}
-                            </Button>
-                          </div>
-                        </form>
-          </div>
-        </div>
+        </Drawer>
       )}
 
       {/* SIEWIN third-party importer modal (2026-11-01) -- same
@@ -1631,36 +1597,24 @@ const loadCatalogs = async () => {
 
       {/* Read-only "View" Side Panel — shows the same 3 tabs as Editar, but no inputs */}
       {viewItem && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end">
-          <div className="absolute inset-0 bg-slate-900/20" onClick={closeViewPanel} />
-          <div ref={viewPanelRef} role="dialog" aria-modal="true" aria-label={t.viewTitle} className="relative h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
-
-            <div className="bg-white border-b border-slate-100 px-8 py-4 flex items-center justify-between">
-              <h2 className="text-xl font-black text-slate-800">{t.viewTitle}</h2>
-              <button onClick={closeViewPanel} className="text-slate-500 hover:text-slate-700 text-2xl">×</button>
-            </div>
-
-            <div className="flex border-b border-slate-100 bg-slate-50 px-8 overflow-x-auto whitespace-nowrap">
-              {[
-                { id: "basic", label: t.tabBasic },
-                { id: "location", label: t.tabLocation },
-                { id: "accounting", label: t.tabAccounting }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setViewTab(tab.id)}
-                  className={`border-b-2 px-4 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
-                    viewTab === tab.id ? "border-blue-500 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-600"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-8 flex flex-col">
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 flex-1 auto-rows-max">
+        <Drawer
+          title={t.viewTitle}
+          onClose={closeViewPanel}
+          panelRef={viewPanelRef}
+          toolbar={<DrawerTabs tabs={tabs} active={viewTab} onChange={setViewTab} />}
+          closeLabel={t.cancel}
+          footer={(
+            <>
+              <Button type="button" variant="primary" size="lg" className="min-w-[8rem]" onClick={() => { closeViewPanel(); openEditPanel(viewItem); }}>
+                {t.edit}
+              </Button>
+              <Button type="button" variant="secondary" size="lg" onClick={closeViewPanel}>
+                {t.cancel}
+              </Button>
+            </>
+          )}
+        >
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 auto-rows-max">
 
                 {viewTab === "basic" && (
                   <>
@@ -1732,52 +1686,22 @@ const loadCatalogs = async () => {
 
               </div>
 
-              <div className="flex gap-3 pt-6 border-t border-slate-100 mt-8">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  onClick={() => {
-                    closeViewPanel();
-                    openEditPanel(viewItem);
-                  }}
-                >
-                  {t.edit}
-                </Button>
-                <Button type="button" variant="secondary" size="lg" fullWidth onClick={closeViewPanel}>
-                  {t.cancel}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
 }
 
-// --- Shared Internal UI Layout Sub-Components ---
-const inputCls = (err) =>
-  `w-full border-b-2 ${err ? "border-red-400" : "border-gray-100"} p-3 text-sm outline-none focus:border-blue-500 transition-colors bg-transparent`;
-
-function Field({ label, error, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
-      {children}
-      {error && <span className="text-[10px] text-red-700">{error}</span>}
-    </div>
-  );
-}
+// Campos con el estilo común del sistema (ui/tokens), como en Documentos.
+const inputCls = (err) => inputClass(Boolean(err));
 
 // Read-only equivalent of <Field>: shows label + value, with a placeholder when empty
 function DataRow({ label, value, t }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{label}</label>
-      <div className="border-b-2 border-gray-100 p-3 text-sm text-slate-700 min-h-[42px]">
-        {value ? value : <span className="text-slate-300 italic">{t.notProvided}</span>}
+      <span className={labelClass}>{label}</span>
+      <div className="min-h-[38px] rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
+        {value ? value : <span className="italic text-slate-500">{t.notProvided}</span>}
       </div>
     </div>
   );
