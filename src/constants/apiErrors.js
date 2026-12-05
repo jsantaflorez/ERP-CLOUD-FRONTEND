@@ -68,6 +68,10 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "La fecha del asiento no puede ser una fecha futura.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    INVALID_CURRENCY: "La moneda de una línea no es un código válido (ISO 4217, por ejemplo USD).",
+    FX_AMOUNT_AND_RATE_REQUIRED: "Una línea en moneda extranjera necesita su valor en esa moneda y la tasa de cambio.",
+    FX_NOT_ALLOWED_IN_FUNCTIONAL_CURRENCY: "Una línea en pesos no lleva valor en divisa ni tasa de cambio.",
+    FX_AMOUNT_MISMATCH: "El valor en pesos de una línea no coincide con su valor en divisa por la tasa de cambio.",
     POSTING_REQUEST_NOT_FAILED: "Solo se puede reintentar una solicitud con error.",
     INVALID_POSTING_PAYLOAD: "El asiento enviado por el módulo no se pudo leer.",
     FISCAL_YEAR_CLOSED: "El año fiscal está cerrado. Ábrelo de nuevo desde Períodos Contables si necesitas contabilizar en él.",
@@ -213,6 +217,10 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "The entry date cannot be in the future.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    INVALID_CURRENCY: "A line's currency is not a valid code (ISO 4217, e.g. USD).",
+    FX_AMOUNT_AND_RATE_REQUIRED: "A foreign-currency line needs its amount in that currency and the exchange rate.",
+    FX_NOT_ALLOWED_IN_FUNCTIONAL_CURRENCY: "A line in the functional currency has no foreign amount or rate.",
+    FX_AMOUNT_MISMATCH: "A line's amount in pesos does not match its foreign amount times the exchange rate.",
     POSTING_REQUEST_NOT_FAILED: "Only a failed request can be retried.",
     INVALID_POSTING_PAYLOAD: "The entry sent by the module could not be read.",
     FISCAL_YEAR_CLOSED: "The fiscal year is closed. Reopen it from Accounting Periods if you need to post to it.",
