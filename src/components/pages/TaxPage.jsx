@@ -15,6 +15,7 @@ import api from "../../services/api"; // Centralized Axios instance with multi-t
 import { useAuth } from "../../context/AuthContext";
 import { getApiErrorMessage } from "../../constants/apiErrors";
 import CatalogComboBox from "../ui/CatalogComboBox";
+import Modal from "../ui/Modal";
 
 const initialForm = {
   code: "",
@@ -27,7 +28,28 @@ const initialForm = {
   sign: "D",
   accountId: "",
   active: true,
+  dianTaxCode: "",
 };
+
+// Local today as YYYY-MM-DD (not toISOString: that is UTC and turns into tomorrow at night).
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// C5 (2026-12-05): DIAN tax code suggested from the free-text type -- same
+// rules as the backend (DianTaxCode.suggestFor) and migration V21.
+function suggestDianCode(type, category) {
+  const t = (type || "").trim().toUpperCase();
+  if (t.startsWith("RETEFUENTE") || t.startsWith("RETERENTA")) return "06";
+  if (t.startsWith("RETEICA")) return "07";
+  if (t.startsWith("RETEIVA")) return "05";
+  if (t.startsWith("IMPOCONSUMO") || t.startsWith("INC")) return "04";
+  if (t.startsWith("IVA") || category === "IVA") return "01";
+  if (t === "ICA") return "03";
+  if (t.startsWith("IMP_CARBONO")) return "23";
+  return "";
+}
 
 // NEW (2026-10-15, user request): replaces the fixed 5-value TAX_TYPES
 // enum built the day before (2026-10-14, never committed) -- that
@@ -69,6 +91,11 @@ function TaxPage({ language = "es" }) {
   // (CatalogComboBox); aquí solo se guarda la cuenta elegida.
   const [selectedAccount, setSelectedAccount] = useState(null);
   const [form, setForm]                   = useState(initialForm);
+  // C5: DIAN catalog, rate history of the tax being edited and "Nueva tarifa desde".
+  const [dianCodes, setDianCodes] = useState([]);
+  const [rateHistory, setRateHistory] = useState([]);
+  const [newRate, setNewRate] = useState(null); // { rate, validFrom, error, saving }
+  const dianTouchedRef = useRef(false);
   const [errors, setErrors]               = useState({});
   const [open, setOpen]                   = useState(false);
   const [, setEditingId]                   = useState(null);
@@ -115,6 +142,13 @@ function TaxPage({ language = "es" }) {
       debit: "Débito",
       credit: "Crédito",
       signSuggestedHint: "Sugerido según la Naturaleza de la cuenta elegida — cámbielo si es necesario.",
+      dianCode: "Código DIAN", selectDianCode: "Seleccione el tributo...", dianMissing: "Falta código DIAN",
+      dianSuggestedHint: "Sugerido según el Tipo — cámbielo si no corresponde.",
+      rateLockedHint: (d) => `Vigente desde ${d}. Para cambiarla use «Nueva tarifa desde».`,
+      newRate: "Nueva tarifa desde…", newRateTitle: "Nueva tarifa", newRateRate: "Nueva tarifa (%)",
+      newRateFrom: "Vigente desde", newRateHint: "La tarifa actual se cierra el día anterior. Lo ya contabilizado conserva su tarifa.",
+      newRateSaved: "Nueva tarifa registrada.", rateHistory: "Historial de tarifas", validFrom: "Desde", validTo: "Hasta",
+      current: "vigente", always: "siempre", saveRate: "Guardar tarifa",
       account: "Cuenta Contable",
       active: "Activo",
       inactive: "Inactivo",
@@ -166,6 +200,13 @@ function TaxPage({ language = "es" }) {
       debit: "Debit",
       credit: "Credit",
       signSuggestedHint: "Suggested based on the selected account's Nature — change it if needed.",
+      dianCode: "DIAN code", selectDianCode: "Select the tax...", dianMissing: "DIAN code missing",
+      dianSuggestedHint: "Suggested from the Type — change it if it doesn't fit.",
+      rateLockedHint: (d) => `In force since ${d}. To change it use "New rate from".`,
+      newRate: "New rate from…", newRateTitle: "New rate", newRateRate: "New rate (%)",
+      newRateFrom: "In force from", newRateHint: "The current rate is closed the day before. What was already posted keeps its rate.",
+      newRateSaved: "New rate saved.", rateHistory: "Rate history", validFrom: "From", validTo: "To",
+      current: "current", always: "always", saveRate: "Save rate",
       account: "Account",
       active: "Active",
       inactive: "Inactive",
@@ -216,7 +257,42 @@ function TaxPage({ language = "es" }) {
 
   useEffect(() => {
     loadTaxes();
+    api.get("/v1/taxes/dian-codes")
+      .then((res) => setDianCodes(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch(() => setDianCodes([]));
   }, []);
+
+  const loadRateHistory = (taxId) => {
+    api.get(`/v1/taxes/${taxId}/rates`)
+      .then((res) => setRateHistory(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch(() => setRateHistory([]));
+  };
+  const submitNewRate = async () => {
+    const rateNum = Number(newRate.rate);
+    if (newRate.rate === "" || isNaN(rateNum) || rateNum < 0 || !newRate.validFrom) {
+      setNewRate((r) => ({ ...r, error: t.required }));
+      return;
+    }
+    const taxId = editingIdRef.current;
+    setNewRate((r) => ({ ...r, saving: true, error: null }));
+    try {
+      const res = await api.post(`/v1/taxes/${taxId}/rates`, { rate: rateNum, validFrom: newRate.validFrom });
+      const updated = res.data?.data;
+      setForm((prev) => ({ ...prev, rate: updated?.rate != null ? String(updated.rate) : prev.rate }));
+      setNewRate(null);
+      loadRateHistory(taxId);
+      loadTaxes();
+      showToast(t.newRateSaved);
+    } catch (err) {
+      setNewRate((r) => ({ ...r, saving: false, error: getApiErrorMessage(err, language, t.errorConn) }));
+    }
+  };
+  const formatDate = (iso) => {
+    if (!iso) return "—";
+    if (String(iso).startsWith("1900-")) return t.always;
+    const [y, m, d] = String(iso).split("-");
+    return `${d}/${m}/${y}`;
+  };
 
   // Solo cuentas activas DE MOVIMIENTO para "Cuenta Vinculada" (TaxService
   // rechaza las demás); ahora lo filtra el servidor (Fase 4).
@@ -236,6 +312,8 @@ function TaxPage({ language = "es" }) {
   }, [rows, searchTerm]);
 
   const resetForm = () => {
+    dianTouchedRef.current = false;
+    setRateHistory([]);
     setForm(initialForm);
     setSelectedAccount(null);
     setErrors({});
@@ -278,7 +356,10 @@ function TaxPage({ language = "es" }) {
       sign:         item.sign || "D",
       accountId:    item.accountId != null ? String(item.accountId) : "",
       active:       item.active ?? true,
+      dianTaxCode:  item.dianTaxCode || suggestDianCode(item.type, item.category),
     });
+    dianTouchedRef.current = Boolean(item.dianTaxCode);
+    loadRateHistory(item.id);
     setSelectedAccount(item.accountId != null
       ? { id: item.accountId, code: item.accountCode || "", name: item.accountName || "" }
       : null);
@@ -316,8 +397,13 @@ function TaxPage({ language = "es" }) {
     // (rate/minimumBase intentionally NOT special-cased here anymore —
     // native <input type="number"> already restricts to numeric input.)
 
+    if (name === "dianTaxCode") dianTouchedRef.current = true;
     setForm((prev) => {
       const next = { ...prev, [name]: val };
+      // C5: the DIAN code follows the type/category until the user picks one.
+      if ((name === "type" || name === "category") && !dianTouchedRef.current) {
+        next.dianTaxCode = suggestDianCode(next.type, next.category);
+      }
 
       // NEW (2026-10-16, user request): suggest Signo from the chosen
       // account's own Naturaleza -- both use the identical "D"/"C"
@@ -337,6 +423,7 @@ function TaxPage({ language = "es" }) {
     if (!form.name?.trim()) errs.name = t.required;
     if (!form.category?.trim()) errs.category = t.required;
     if (!form.type?.trim()) errs.type = t.required;
+    if (!form.dianTaxCode) errs.dianTaxCode = t.required;
 
     // FIX: added explicit isNaN checks. Once rate/minimumBase stopped being
     // eagerly clamped in handleChange, a non-numeric or empty string would
@@ -373,6 +460,7 @@ function TaxPage({ language = "es" }) {
       sign:         form.sign,
       accountId:    Number(form.accountId),
       active:       Boolean(form.active),
+      dianTaxCode:  form.dianTaxCode || null,
     };
 
     const currentId = editingIdRef.current;
@@ -494,6 +582,7 @@ function TaxPage({ language = "es" }) {
                 <th className={TH}>{t.name}</th>
                 <th className={TH}>{t.category}</th>
                 <th className={TH}>{t.type}</th>
+                <th className={TH}>{t.dianCode}</th>
                 <th className={`${TH} text-right`}>{t.rate}</th>
                 <th className={`${TH} text-right`}>{t.minimumBase}</th>
                 <th className={TH}>{t.sign}</th>
@@ -505,7 +594,7 @@ function TaxPage({ language = "es" }) {
             <tbody className={TBODY} onKeyDown={rowNavKeyDown}>
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-16 text-center text-slate-500">
+                  <td colSpan={11} className="py-16 text-center text-slate-500">
                     {t.noResults}
                   </td>
                 </tr>
@@ -519,7 +608,30 @@ function TaxPage({ language = "es" }) {
                     </td>
                     <td className={`${TD} whitespace-nowrap text-slate-600`}>{t.categories[item.category] || item.category}</td>
                     <td className={`${TD} whitespace-nowrap text-slate-600`}>{item.type}</td>
-                    <td className={`${TD} text-right tabular-nums text-slate-800`}>{item.rate}%</td>
+                    <td className={`${TD} whitespace-nowrap`} title={item.dianTaxName || ""}>
+                      {item.dianTaxCode
+                        ? <span className="tabular-nums text-slate-800">{item.dianTaxCode}</span>
+                        : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-600/20">{t.dianMissing}</span>}
+                    </td>
+                    <td className={`${TD} text-right tabular-nums text-slate-800`}>
+                      {/* C5: the rate in force today; a future one is shown below it. */}
+                      {(() => {
+                        const today = todayIso();
+                        const versions = Array.isArray(item.rates) ? item.rates : [];
+                        const current = versions.find((r) => r.validFrom <= today);
+                        const upcoming = versions.find((r) => r.validFrom > today);
+                        return (
+                          <>
+                            {current ? current.rate : item.rate}%
+                            {upcoming && (
+                              <span className="block text-[11px] text-amber-700">
+                                {upcoming.rate}% {t.validFrom.toLowerCase()} {formatDate(upcoming.validFrom)}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </td>
                     <td className={`${TD} text-right tabular-nums text-slate-700`}>{item.minimumBase}</td>
                     <td className={`${TD} whitespace-nowrap text-slate-600`}>{item.sign === "D" ? t.debit : t.credit}</td>
                     <td className={`${TD} max-w-[16rem] truncate text-slate-600`} title={item.accountName || ""}>
@@ -628,7 +740,11 @@ function TaxPage({ language = "es" }) {
                       <button
                         key={suggestion}
                         type="button"
-                        onClick={() => setForm((prev) => ({ ...prev, type: suggestion }))}
+                        onClick={() => setForm((prev) => ({
+                          ...prev,
+                          type: suggestion,
+                          ...(dianTouchedRef.current ? {} : { dianTaxCode: suggestDianCode(suggestion, prev.category) }),
+                        }))}
                         className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
                           form.type === suggestion
                             ? "border-emerald-400 bg-emerald-50 text-emerald-700"
@@ -639,6 +755,18 @@ function TaxPage({ language = "es" }) {
                       </button>
                     ))}
                   </div>
+                )}
+              </Field>
+
+              <Field label={t.dianCode} error={errors.dianTaxCode}>
+                <select name="dianTaxCode" value={form.dianTaxCode} onChange={handleChange} className={inputCls(errors.dianTaxCode)}>
+                  <option value="">{t.selectDianCode}</option>
+                  {dianCodes.map((c) => (
+                    <option key={c.code} value={c.code}>{c.code} - {c.label}</option>
+                  ))}
+                </select>
+                {form.dianTaxCode && !dianTouchedRef.current && (
+                  <span className="text-xs text-slate-500">{t.dianSuggestedHint}</span>
                 )}
               </Field>
 
@@ -668,12 +796,24 @@ function TaxPage({ language = "es" }) {
                     min="0"
                     placeholder="Ej: 19 o 0.966"
                     aria-label={t.rate}
+                    disabled={Boolean(editingIdRef.current)}
                     className={`${inputCls(errors.rate)} font-mono pr-8`}
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
                     %
                   </span>
                 </div>
+                {editingIdRef.current && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-slate-500">
+                      {t.rateLockedHint(formatDate(rateHistory[0]?.validFrom))}
+                    </span>
+                    <Button type="button" variant="secondary" size="xs"
+                      onClick={() => setNewRate({ rate: "", validFrom: "", error: null, saving: false })}>
+                      {t.newRate}
+                    </Button>
+                  </div>
+                )}
               </Field>
 
               <Field label={t.minimumBase} error={errors.minimumBase}>
@@ -721,8 +861,67 @@ function TaxPage({ language = "es" }) {
                 />
               </div>
 
+              {editingIdRef.current && rateHistory.length > 0 && (
+                <div className="md:col-span-2">
+                  <p className="mb-1.5 text-xs font-semibold text-slate-700">{t.rateHistory}</p>
+                  <table className="w-full overflow-hidden rounded-lg border border-slate-200 text-sm">
+                    <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <tr>
+                        <th className="px-3 py-1.5">{t.rate}</th>
+                        <th className="px-3 py-1.5">{t.validFrom}</th>
+                        <th className="px-3 py-1.5">{t.validTo}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rateHistory.map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-3 py-1.5 font-mono tabular-nums text-slate-900">{r.rate}%</td>
+                          <td className="px-3 py-1.5 text-slate-700">{formatDate(r.validFrom)}</td>
+                          <td className="px-3 py-1.5 text-slate-700">
+                            {r.validTo ? formatDate(r.validTo) : <span className="font-semibold text-emerald-700">{t.current}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
           </div>
         </Drawer>
+      )}
+
+      {/* C5: "Nueva tarifa desde" -- above the drawer. */}
+      {newRate && (
+        <Modal
+          title={t.newRateTitle}
+          subtitle={`${form.code} — ${form.name}`}
+          onClose={() => setNewRate(null)}
+          size="sm"
+          layer="z-[60]"
+          closeLabel={t.cancel}
+          footer={(
+            <>
+              <Button variant="secondary" onClick={() => setNewRate(null)} disabled={newRate.saving}>{t.cancel}</Button>
+              <Button variant="primary" onClick={submitNewRate} loading={newRate.saving}>{t.saveRate}</Button>
+            </>
+          )}
+        >
+          <div className="flex flex-col gap-4">
+            <Field label={t.newRateRate}>
+              <input type="number" step="0.0001" min="0" autoFocus value={newRate.rate}
+                onChange={(e) => setNewRate((r) => ({ ...r, rate: e.target.value, error: null }))}
+                className={`${inputCls(newRate.error)} font-mono`} />
+            </Field>
+            <Field label={t.newRateFrom}>
+              <input type="date" value={newRate.validFrom}
+                onChange={(e) => setNewRate((r) => ({ ...r, validFrom: e.target.value, error: null }))}
+                className={inputCls(newRate.error)} />
+            </Field>
+            <p className="text-xs text-slate-500">{t.newRateHint}</p>
+            {newRate.error && <p className="text-sm font-medium text-red-700">{newRate.error}</p>}
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -787,13 +787,21 @@ function JournalEntryPage({ language = "es", onDirtyChange, openEntryId, openEnt
   // one Tax per account), so a plain object keyed by accountId is enough.
   // Only active taxes are offered; an inactive one is treated the same as
   // "not tax-linked" here (the backend would reject it anyway).
+  // C5 (2026-12-05): each tax carries the rate valid on the document's date
+  // (its rate history, newest first), exactly what the server will apply --
+  // not just its latest rate, which may start in the future.
   const taxByAccountId = useMemo(() => {
     const map = {};
+    const date = form.entryDate || "";
     for (const tax of taxes) {
-      if (tax.active && tax.accountId != null) map[tax.accountId] = tax;
+      if (!tax.active || tax.accountId == null) continue;
+      const version = Array.isArray(tax.rates) && date
+        ? tax.rates.find((r) => r.validFrom <= date)
+        : null;
+      map[tax.accountId] = version ? { ...tax, rate: version.rate } : tax;
     }
     return map;
-  }, [taxes]);
+  }, [taxes, form.entryDate]);
   // Only leaf-level cost centers that allow movement can receive postings --
   // a parent center (allowsMovement=false, enforced by CostCenterService)
   // is a grouping node, not a valid target for a journal entry line.

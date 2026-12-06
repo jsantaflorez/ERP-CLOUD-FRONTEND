@@ -68,6 +68,10 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "La fecha del asiento no puede ser una fecha futura.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    TAX_RATE_CHANGE_NEEDS_NEW_RATE: "La tarifa no se cambia editando el impuesto: use «Nueva tarifa desde» para que quede el historial.",
+    TAX_RATE_START_NOT_AFTER_CURRENT: "La nueva tarifa debe empezar después de la fecha en que empezó la tarifa vigente.",
+    DIAN_TAX_CODE_REQUIRED: "Elija el código DIAN del tributo de este impuesto.",
+    INVALID_DIAN_TAX_CODE: "El código DIAN del tributo no es válido.",
     INVALID_CURRENCY: "La moneda de una línea no es un código válido (ISO 4217, por ejemplo USD).",
     FX_AMOUNT_AND_RATE_REQUIRED: "Una línea en moneda extranjera necesita su valor en esa moneda y la tasa de cambio.",
     FX_NOT_ALLOWED_IN_FUNCTIONAL_CURRENCY: "Una línea en pesos no lleva valor en divisa ni tasa de cambio.",
@@ -217,6 +221,10 @@ export const API_ERROR_LABELS = {
     ENTRY_DATE_IN_FUTURE: "The entry date cannot be in the future.",
     // Accounting-period lock (AccountingPeriodService) -- blocks posting/editing
     // once a month or fiscal year has been explicitly closed.
+    TAX_RATE_CHANGE_NEEDS_NEW_RATE: "The rate is not changed by editing the tax: use \"New rate from\" so the history is kept.",
+    TAX_RATE_START_NOT_AFTER_CURRENT: "The new rate must start after the date the current rate started.",
+    DIAN_TAX_CODE_REQUIRED: "Choose the DIAN tax code of this tax.",
+    INVALID_DIAN_TAX_CODE: "The DIAN tax code is not valid.",
     INVALID_CURRENCY: "A line's currency is not a valid code (ISO 4217, e.g. USD).",
     FX_AMOUNT_AND_RATE_REQUIRED: "A foreign-currency line needs its amount in that currency and the exchange rate.",
     FX_NOT_ALLOWED_IN_FUNCTIONAL_CURRENCY: "A line in the functional currency has no foreign amount or rate.",
