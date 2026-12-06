@@ -72,6 +72,14 @@ function BalanceSheetPage({ language = "es" }) {
       pdfAsOfDate: "Al",
       managerSignature: "GERENTE",
       accountantSignature: "CONTADOR",
+      possibleCauses: "Posibles causas",
+      andMore: (n) => `y ${n} más`,
+      diagnostic: {
+        UNBALANCED_ENTRIES: "Comprobantes descuadrados (débitos distintos de créditos)",
+        UNCLASSIFIED_ACCOUNTS:
+          "Cuentas con saldo que no entran ni al Balance ni al resultado del año: revise su clase, estado financiero y \"cierra al final del año\" en el Plan de Cuentas",
+        UNEXPLAINED: "No se encontró la causa automáticamente. Compare el Balance de Comprobación a la misma fecha.",
+      },
     },
     en: {
       title: "Balance Sheet",
@@ -104,17 +112,33 @@ function BalanceSheetPage({ language = "es" }) {
       pdfAsOfDate: "As of",
       managerSignature: "MANAGER",
       accountantSignature: "ACCOUNTANT",
+      possibleCauses: "Possible causes",
+      andMore: (n) => `and ${n} more`,
+      diagnostic: {
+        UNBALANCED_ENTRIES: "Unbalanced journal entries (debits differ from credits)",
+        UNCLASSIFIED_ACCOUNTS:
+          "Accounts with a balance that enter neither the Balance Sheet nor the year's result: check their class, financial statement and \"closes at year end\" in the Chart of Accounts",
+        UNEXPLAINED: "No cause found automatically. Compare the Trial Balance at the same date.",
+      },
     },
   }[language];
 
+  // 2026-12-06: negative amounts (a balance against its class, e.g. an
+  // overdrawn bank in Activos) in parentheses, the accounting convention.
   const formatAmount = (value) => {
     const num = Number(value);
     if (!value || Number.isNaN(num) || num === 0) return "";
-    return num.toLocaleString(language === "es" ? "es-CO" : "en-US", {
+    const text = Math.abs(num).toLocaleString(language === "es" ? "es-CO" : "en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+    return num < 0 ? `(${text})` : text;
   };
+
+  // The backend sends each line as a positive amount plus `contra` when it
+  // works against its class; signed here so screen, PDF and Excel agree
+  // with the subtotal.
+  const lineAmount = (line) => (line.contra ? -Number(line.balance) : Number(line.balance));
 
   // Raw numeric amount for spreadsheet cells -- Excel needs real numbers,
   // not localized display strings, or the column can't be summed.
@@ -193,7 +217,7 @@ function BalanceSheetPage({ language = "es" }) {
         // those so the export doesn't show a dangling dash.
         rows.push([
           line.accountCode ? `  ${line.accountCode} - ${line.accountName}` : `  ${line.accountName}`,
-          amountFn(line.balance),
+          amountFn(lineAmount(line)),
         ]);
       });
       rows.push([`  ${t.subtotal}: ${label}`, amountFn(section.sectionTotal)]);
@@ -381,6 +405,34 @@ function BalanceSheetPage({ language = "es" }) {
             )}
           </div>
 
+          {!report.balanced && (report.diagnostics || []).length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <div className="text-[11px] font-black uppercase tracking-widest text-amber-700">{t.possibleCauses}</div>
+              {report.diagnostics.map((d) => (
+                <div key={d.kind} className="mt-2">
+                  <div className="font-semibold">
+                    {t.diagnostic[d.kind] || d.kind}
+                    {d.amount != null && <span className="font-normal"> — {formatAmount(d.amount)}</span>}
+                  </div>
+                  {(d.items || []).length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-xs">
+                      {d.items.slice(0, 20).map((item, i) => (
+                        <li key={`${d.kind}-${i}`} className="flex justify-between gap-4">
+                          <span>
+                            <span className="font-semibold">{item.label}</span>
+                            {item.detail && <span className="text-amber-700"> · {item.detail}</span>}
+                          </span>
+                          <span className="tabular-nums">{formatAmount(item.amount)}</span>
+                        </li>
+                      ))}
+                      {d.items.length > 20 && <li className="text-amber-700">{t.andMore(d.items.length - 20)}</li>}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           {!hasData(report) && (
             <div className="rounded-xl border border-gray-100 bg-white p-10 text-center text-slate-500 shadow-sm">
               {t.noResults}
@@ -402,13 +454,13 @@ function BalanceSheetPage({ language = "es" }) {
                     </div>
                     <table className="w-full text-sm">
                       <tbody className="divide-y divide-gray-50">
-                        {(section.accountLines || []).map((line) => (
-                          <tr key={line.accountCode} className="hover:bg-slate-50/60">
+                        {(section.accountLines || []).map((line, lineIdx) => (
+                          <tr key={`${line.accountCode}-${lineIdx}`} className="hover:bg-slate-50/60">
                             <td className="px-4 py-2 text-slate-600">
                               <span className="font-semibold text-slate-700">{line.accountCode}</span>{" "}
                               {line.accountName}
                             </td>
-                            <td className="px-4 py-2 text-right text-slate-700">{formatAmount(line.balance)}</td>
+                            <td className="px-4 py-2 text-right text-slate-700">{formatAmount(lineAmount(line))}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -442,13 +494,13 @@ function BalanceSheetPage({ language = "es" }) {
                       </div>
                       <table className="w-full text-sm">
                         <tbody className="divide-y divide-gray-50">
-                          {(section.accountLines || []).map((line) => (
-                            <tr key={line.accountCode} className="hover:bg-slate-50/60">
+                          {(section.accountLines || []).map((line, lineIdx) => (
+                            <tr key={`${line.accountCode}-${lineIdx}`} className="hover:bg-slate-50/60">
                               <td className="px-4 py-2 text-slate-600">
                                 <span className="font-semibold text-slate-700">{line.accountCode}</span>{" "}
                                 {line.accountName}
                               </td>
-                              <td className="px-4 py-2 text-right text-slate-700">{formatAmount(line.balance)}</td>
+                              <td className="px-4 py-2 text-right text-slate-700">{formatAmount(lineAmount(line))}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -480,13 +532,13 @@ function BalanceSheetPage({ language = "es" }) {
                       </div>
                       <table className="w-full text-sm">
                         <tbody className="divide-y divide-gray-50">
-                          {(section.accountLines || []).map((line) => (
-                            <tr key={line.accountCode} className="hover:bg-slate-50/60">
+                          {(section.accountLines || []).map((line, lineIdx) => (
+                            <tr key={`${line.accountCode}-${lineIdx}`} className="hover:bg-slate-50/60">
                               <td className="px-4 py-2 text-slate-600">
                                 <span className="font-semibold text-slate-700">{line.accountCode}</span>{" "}
                                 {line.accountName}
                               </td>
-                              <td className="px-4 py-2 text-right text-slate-700">{formatAmount(line.balance)}</td>
+                              <td className="px-4 py-2 text-right text-slate-700">{formatAmount(lineAmount(line))}</td>
                             </tr>
                           ))}
                         </tbody>
