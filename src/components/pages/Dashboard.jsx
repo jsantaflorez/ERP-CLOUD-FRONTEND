@@ -7,6 +7,7 @@ import uk from "../../logo/uk.png";
 import translations from "../../translations";
 
 import UserManagementPage from "./UserManagementPage";
+import ProfilesPage from "./ProfilesPage";
 import AppHeader from "../common/AppHeader";
 import GlobalBar from "../common/GlobalBar";
 import { LogoutRequestContext } from "../../context/logoutRequest";
@@ -544,6 +545,11 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                 {t.navUsers}
               </NavItem>
               )}
+              {canUsers && (
+              <NavItem active={activeView === "profiles"} onClick={() => changeView("profiles")}>
+                {t.navProfiles}
+              </NavItem>
+              )}
               {canAuditLog && (
               <NavItem active={activeView === "auditLog"} onClick={() => { setAuditLogFilters(null); changeView("auditLog"); }}>
                 {t.navAuditLog}
@@ -731,6 +737,9 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
           <SiewinMigrationPage language={language} onNavigate={handleSiewinNavigate} />
         )}
 
+        {activeView === "profiles" && (
+          <ProfilesPage language={language} />
+        )}
         {activeView === "users" && (
           <UserManagementPage language={language} currentUser={user} />
         )}

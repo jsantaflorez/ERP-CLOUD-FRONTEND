@@ -111,6 +111,7 @@ function UserManagementPage({ language = "es" }) {
       removeFromCompany: "Quitar de esta empresa",
       confirmRemoveFromCompany: "¿Quitar a este usuario de esta empresa? Perderá acceso solo aquí — sus otras empresas, si tiene, no se ven afectadas.",
       manageInThisPanel: "Los cambios de rol se aplican de inmediato.",
+      multiProfileWarning: "Tiene varios perfiles: sus permisos se suman (queda con todo lo que permita cualquiera de ellos). Lo recomendable es uno solo.",
       newUserHint: "Si el correo no existe todavía en el sistema, se creará una cuenta nueva.",
     },
     en: {
@@ -141,6 +142,7 @@ function UserManagementPage({ language = "es" }) {
       removeFromCompany: "Remove from this company",
       confirmRemoveFromCompany: "Remove this user from this company? They lose access only here -- their other companies, if any, are unaffected.",
       manageInThisPanel: "Role changes apply immediately.",
+      multiProfileWarning: "Several profiles: their permissions add up (the user gets everything any of them allows). One profile is recommended.",
       newUserHint: "If this email doesn't exist yet in the system, a brand-new account will be created.",
     },
   }[language];
@@ -481,6 +483,10 @@ function UserManagementPage({ language = "es" }) {
                           </span>
                         ))
                       )}
+                      {item.roles.length > 1 && (
+                        <span title={t.multiProfileWarning} aria-label={t.multiProfileWarning}
+                          className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">⚠</span>
+                      )}
                     </div>
                   </td>
                   <td className={TD_ACTIONS}>
@@ -573,6 +579,9 @@ function UserManagementPage({ language = "es" }) {
                         </label>
                       ))
                     )}
+                    {form.roleIds.length > 1 && (
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{t.multiProfileWarning}</p>
+                    )}
                     {errors.roles && <span className="text-xs font-medium text-red-700">{errors.roles}</span>}
                   </div>
                 )}
@@ -582,6 +591,9 @@ function UserManagementPage({ language = "es" }) {
                   <div className="border-t border-slate-200 pt-5 flex flex-col gap-2">
                     <span className={labelClass}>{t.rolesInCompany}</span>
                     <p className="text-xs text-slate-500">{t.manageInThisPanel}</p>
+                    {editingUser.roles.length > 1 && (
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{t.multiProfileWarning}</p>
+                    )}
                     {rolesCatalog.length === 0 ? (
                       <p className="text-xs text-slate-500">{t.noRolesAvailable}</p>
                     ) : (
