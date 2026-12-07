@@ -1,0 +1,273 @@
+// PlatformCompaniesPage.jsx — Alta de empresas (paso 4, 2026-12-07).
+// Solo para el administrador de plataforma (users.platform_admin, V26):
+// crea una empresa lista para trabajar en un solo paso — empresa, 5 perfiles
+// estándar, PUC (opcional), tipos CE/RC/NC/CC/FV y el primer administrador
+// (nuevo o existente). Todo o nada: si algo falla, no queda nada creado.
+import { useEffect, useState } from "react";
+import Field from "../ui/Field";
+import { inputClass, labelClass } from "../ui/tokens";
+import AppHeader from "../common/AppHeader";
+import Button from "../ui/Button";
+import { CARD } from "../ui/tableKit";
+import api from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
+import { getApiErrorMessage } from "../../constants/apiErrors";
+import { TAX_REGIME_LABELS, TAX_REGIMES_BY_PERSON } from "../../constants/taxRegimes";
+
+const EMPTY = {
+  legalName: "",
+  taxId: "",
+  taxRegime: "CORPORATE",
+  cityId: "",
+  email: "",
+  tenantId: "",
+  chartTemplate: "COMERCIAL",
+  adminEmail: "",
+  adminFirstName: "",
+  adminLastName: "",
+  adminPassword: "",
+};
+
+const TEXT = {
+  es: {
+    title: "Empresas",
+    subtitle: "Alta de empresas (administración de la plataforma)",
+    company: "Empresa",
+    legalName: "Razón social",
+    taxId: "NIT (sin dígito de verificación)",
+    taxRegime: "Régimen",
+    city: "Ciudad",
+    email: "Correo de la empresa",
+    tenantId: "Identificador (opcional)",
+    tenantHint: (slug) => (slug ? `Si lo dejas vacío: ${slug}` : "Se arma con la razón social."),
+    chartTemplate: "Plan de cuentas",
+    chartComercial: "PUC comercial",
+    chartSolidario: "PUC sector solidario",
+    chartNone: "Sin plan (lo importa después)",
+    admin: "Primer administrador",
+    adminHint: "Si el correo ya es usuario de ZORU, solo se le da acceso; nombre y contraseña se ignoran.",
+    adminEmail: "Correo",
+    adminFirstName: "Nombre",
+    adminLastName: "Apellido",
+    adminPassword: "Contraseña inicial",
+    includes: "Se crea con: 5 perfiles estándar, tipos de documento CE, RC, NC, CC y FV, y el plan de cuentas elegido.",
+    create: "Crear empresa",
+    creating: "Creando...",
+    clear: "Limpiar",
+    required: "Obligatorio",
+    selectOption: "Seleccione...",
+    resultTitle: "Empresa creada",
+    resultId: "Identificador",
+    resultProfiles: "Perfiles",
+    resultAccounts: "Cuentas importadas",
+    resultTypes: "Tipos de documento",
+    resultAdmin: "Administrador",
+    adminNew: "usuario nuevo",
+    adminExisting: "usuario existente, con acceso agregado",
+    resultNext: "Para trabajar en ella, cierra sesión y entra eligiendo la empresa nueva.",
+    errorConn: "Error de conexión con el servidor.",
+  },
+  en: {
+    title: "Companies",
+    subtitle: "Company provisioning (platform administration)",
+    company: "Company",
+    legalName: "Legal name",
+    taxId: "NIT (without check digit)",
+    taxRegime: "Regime",
+    city: "City",
+    email: "Company e-mail",
+    tenantId: "Identifier (optional)",
+    tenantHint: (slug) => (slug ? `If left empty: ${slug}` : "Built from the legal name."),
+    chartTemplate: "Chart of accounts",
+    chartComercial: "Commercial PUC",
+    chartSolidario: "Solidarity sector PUC",
+    chartNone: "No chart (imported later)",
+    admin: "First administrator",
+    adminHint: "If the e-mail is already a ZORU user, only access is granted; name and password are ignored.",
+    adminEmail: "E-mail",
+    adminFirstName: "First name",
+    adminLastName: "Last name",
+    adminPassword: "Initial password",
+    includes: "Created with: 5 standard profiles, document types CE, RC, NC, CC and FV, and the chosen chart.",
+    create: "Create company",
+    creating: "Creating...",
+    clear: "Clear",
+    required: "Required",
+    selectOption: "Select...",
+    resultTitle: "Company created",
+    resultId: "Identifier",
+    resultProfiles: "Profiles",
+    resultAccounts: "Accounts imported",
+    resultTypes: "Document types",
+    resultAdmin: "Administrator",
+    adminNew: "new user",
+    adminExisting: "existing user, access added",
+    resultNext: "To work in it, sign out and sign in choosing the new company.",
+    errorConn: "Server connection error.",
+  },
+};
+
+// Same rule as CompanyProvisioningService.tenantIdFor (preview only; the server decides).
+function slugOf(text) {
+  return (text || "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 50)
+    .replace(/-$/, "");
+}
+
+function PlatformCompaniesPage({ language = "es" }) {
+  const t = TEXT[language] || TEXT.es;
+  const { session } = useAuth();
+  const activeTenantId = session.companyName || session.companyId;
+
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [cities, setCities] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get("/v1/cities")
+      .then((res) => {
+        const data = res.data?.success ? res.data.data : res.data;
+        if (!cancelled) setCities(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getApiErrorMessage(err, language, t.errorConn));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const set = (name) => (e) => setForm((prev) => ({ ...prev, [name]: e.target.value }));
+
+  const validate = () => {
+    const errs = {};
+    ["legalName", "taxId", "cityId", "email", "adminEmail"].forEach((k) => {
+      if (!String(form[k] || "").trim()) errs[k] = t.required;
+    });
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      const body = {
+        ...form,
+        cityId: Number(form.cityId),
+        tenantId: form.tenantId.trim() || null,
+        chartTemplate: form.chartTemplate || null,
+        adminFirstName: form.adminFirstName.trim() || null,
+        adminLastName: form.adminLastName.trim() || null,
+        adminPassword: form.adminPassword || null,
+      };
+      const res = await api.post("/v1/platform/companies", body);
+      setResult(res.data?.data || null);
+      setForm(EMPTY);
+      setErrors({});
+    } catch (err) {
+      setError(getApiErrorMessage(err, language, t.errorConn));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const input = (name, props = {}) => (
+    <input value={form[name]} onChange={set(name)} className={inputClass(Boolean(errors[name]))} {...props} />
+  );
+
+  return (
+    <div className="space-y-4 p-4">
+      <AppHeader title={t.title} subtitle={t.subtitle} tenantId={activeTenantId} language={language} />
+
+      {result && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <p className="font-bold">{t.resultTitle}: {result.legalName}</p>
+          <ul className="mt-1 space-y-0.5">
+            <li>{t.resultId}: <span className="font-semibold">{result.tenantId}</span></li>
+            <li>{t.resultProfiles}: {(result.profiles || []).join(", ")}</li>
+            <li>{t.resultAccounts}: {result.accountsImported}</li>
+            <li>{t.resultTypes}: {(result.documentTypes || []).join(", ")}</li>
+            <li>{t.resultAdmin}: {result.adminEmail} ({result.adminCreated ? t.adminNew : t.adminExisting})</li>
+          </ul>
+          <p className="mt-2 text-xs">{t.resultNext}</p>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+      )}
+
+      <form onSubmit={handleSubmit} className={`${CARD} space-y-6 p-5`}>
+        <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <legend className={`${labelClass} mb-2`}>{t.company}</legend>
+          <div className="md:col-span-2">
+            <Field label={t.legalName} error={errors.legalName}>{input("legalName", { maxLength: 150 })}</Field>
+          </div>
+          <Field label={t.taxId} error={errors.taxId}>{input("taxId", { maxLength: 20, inputMode: "numeric" })}</Field>
+          <Field label={t.taxRegime}>
+            <select value={form.taxRegime} onChange={set("taxRegime")} className={inputClass(false)}>
+              {TAX_REGIMES_BY_PERSON.JURIDICA.map((v) => (
+                <option key={v} value={v}>{TAX_REGIME_LABELS[language]?.[v] || v}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t.city} error={errors.cityId}>
+            <select value={form.cityId} onChange={set("cityId")} className={inputClass(Boolean(errors.cityId))}>
+              <option value="">{t.selectOption}</option>
+              {cities.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t.email} error={errors.email}>{input("email", { type: "email", maxLength: 100 })}</Field>
+          <Field label={t.tenantId}>
+            {input("tenantId", { maxLength: 50, placeholder: slugOf(form.legalName) })}
+          </Field>
+          <p className="self-end pb-2 text-[11px] text-slate-500">{t.tenantHint(slugOf(form.tenantId || form.legalName))}</p>
+          <Field label={t.chartTemplate}>
+            <select value={form.chartTemplate} onChange={set("chartTemplate")} className={inputClass(false)}>
+              <option value="COMERCIAL">{t.chartComercial}</option>
+              <option value="SOLIDARIO">{t.chartSolidario}</option>
+              <option value="">{t.chartNone}</option>
+            </select>
+          </Field>
+        </fieldset>
+
+        <fieldset className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 md:grid-cols-2">
+          <legend className={`${labelClass} mb-2`}>{t.admin}</legend>
+          <p className="md:col-span-2 -mt-2 text-[11px] text-slate-500">{t.adminHint}</p>
+          <div className="md:col-span-2">
+            <Field label={t.adminEmail} error={errors.adminEmail}>{input("adminEmail", { type: "email" })}</Field>
+          </div>
+          <Field label={t.adminFirstName}>{input("adminFirstName")}</Field>
+          <Field label={t.adminLastName}>{input("adminLastName")}</Field>
+          <Field label={t.adminPassword}>{input("adminPassword", { type: "password", autoComplete: "new-password" })}</Field>
+        </fieldset>
+
+        <p className="text-xs text-slate-500">{t.includes}</p>
+
+        <div className="flex gap-3">
+          <Button type="submit" variant="primary" disabled={saving}>{saving ? t.creating : t.create}</Button>
+          <Button type="button" variant="secondary" onClick={() => { setForm(EMPTY); setErrors({}); setError(""); }}>
+            {t.clear}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default PlatformCompaniesPage;

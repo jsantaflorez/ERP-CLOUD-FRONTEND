@@ -8,6 +8,7 @@ import translations from "../../translations";
 
 import UserManagementPage from "./UserManagementPage";
 import ProfilesPage from "./ProfilesPage";
+import PlatformCompaniesPage from "./PlatformCompaniesPage";
 import AppHeader from "../common/AppHeader";
 import GlobalBar from "../common/GlobalBar";
 import { LogoutRequestContext } from "../../context/logoutRequest";
@@ -356,7 +357,8 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   const canImports = can(P.IMPORT_RUN, P.COA_RESET);
   const canUsers = can(P.USER_ADMIN);
   const canAuditLog = can(P.AUDIT_VIEW);
-  const showAdminSection = canPeriods || canCompanySettings || canImports || canUsers || canAuditLog;
+  const canPlatform = can(P.PLATFORM_ADMIN); // V26: alta de empresas
+  const showAdminSection = canPeriods || canCompanySettings || canImports || canUsers || canAuditLog || canPlatform;
 
   // F8 (ver comentario junto a newEntryRequest). Se registra aparte del
   // listener de F1 porque depende de la vista activa y del rol.
@@ -555,6 +557,11 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
                 {t.navAuditLog}
               </NavItem>
               )}
+              {canPlatform && (
+              <NavItem active={activeView === "platformCompanies"} onClick={() => changeView("platformCompanies")}>
+                {t.navPlatformCompanies}
+              </NavItem>
+              )}
             </>
           )}
         </nav>
@@ -737,6 +744,9 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
           <SiewinMigrationPage language={language} onNavigate={handleSiewinNavigate} />
         )}
 
+        {activeView === "platformCompanies" && (
+          <PlatformCompaniesPage language={language} />
+        )}
         {activeView === "profiles" && (
           <ProfilesPage language={language} />
         )}
