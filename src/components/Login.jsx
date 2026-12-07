@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loginRequest, selectCompanyRequest } from "../services/securityService";
+import { loginRequest, selectCompanyRequest, selectPlatformRequest } from "../services/securityService";
 import { useAuth } from "../context/AuthContext";
 import logo from "../logo/logo.png";
 import spain from "../logo/spain.png";
@@ -72,6 +72,8 @@ function Login({ onLogin, language, onLanguageChange }) {
         email: data?.email || cleanUser,
         fullName: data?.fullName || "",
         companies,
+        // Plataforma (2026-12-07): la opción "Plataforma" va al final de la lista.
+        platformAdmin: Boolean(data?.platformAdmin),
       });
       setHighlight(lastIndex >= 0 ? lastIndex : 0);
       setPassword(""); // ya no se necesita: el paso 2 usa el token de pre-sesión
@@ -83,8 +85,54 @@ function Login({ onLogin, language, onLanguageChange }) {
     }
   };
 
+  // Plataforma (2026-12-07): empresas + (si aplica) la opción "Plataforma" al final.
+  const options = [
+    ...(preAuth?.companies || []),
+    ...(preAuth?.platformAdmin ? [{ id: "__platform__", platform: true }] : []),
+  ];
+
+  const enterPlatform = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      const data = await selectPlatformRequest(preAuth.token);
+      const mappedUser = {
+        id: 1,
+        username: data?.fullName || data?.email || preAuth.email,
+        roles: [],
+        level: "Platform",
+        active: true,
+        platform: true,
+      };
+      login({
+        token: data?.token,
+        companyId: null,
+        companyName: t.platformOption,
+        username: mappedUser.username,
+        email: data?.email || preAuth.email,
+        roles: [],
+        role: "Platform",
+        permissions: Array.isArray(data?.permissions) ? data.permissions : ["PLATFORM_ADMIN"],
+      });
+      onLogin(mappedUser);
+    } catch (err) {
+      const code = err.code || err.message;
+      if (code === "LOGIN_SESSION_EXPIRED") {
+        backToCredentials(authErrorMessage(code));
+      } else {
+        setError(authErrorMessage(code));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const enterCompany = async (company) => {
     if (!company || loading || !preAuth) return;
+    if (company.platform) {
+      enterPlatform();
+      return;
+    }
     setError("");
     setLoading(true);
     try {
@@ -122,7 +170,7 @@ function Login({ onLogin, language, onLanguageChange }) {
   };
 
   const handleListKeyDown = (e) => {
-    const count = preAuth?.companies?.length || 0;
+    const count = options.length;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setHighlight((h) => Math.min(h + 1, count - 1));
@@ -137,7 +185,7 @@ function Login({ onLogin, language, onLanguageChange }) {
       setHighlight(Math.max(count - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      enterCompany(preAuth?.companies?.[highlight]);
+      enterCompany(options[highlight]);
     } else if (e.key === "Escape") {
       e.preventDefault();
       backToCredentials();
@@ -206,8 +254,24 @@ function Login({ onLogin, language, onLanguageChange }) {
               onKeyDown={handleListKeyDown}
               className="max-h-72 overflow-y-auto rounded-xl border border-slate-300 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             >
-              {(preAuth?.companies || []).map((c, index) => {
+              {options.map((c, index) => {
                 const active = index === highlight;
+                if (c.platform) {
+                  return (
+                    <li
+                      key={c.id}
+                      id={optionId(index)}
+                      role="option"
+                      aria-selected={active}
+                      onMouseEnter={() => setHighlight(index)}
+                      onClick={() => enterCompany(c)}
+                      className={`cursor-pointer border-t-2 border-slate-200 px-4 py-3 ${active ? "bg-amber-50" : "hover:bg-slate-50"}`}
+                    >
+                      <div className={`text-sm font-semibold ${active ? "text-amber-800" : "text-slate-800"}`}>{t.platformOption}</div>
+                      <div className="text-xs text-slate-500">{t.platformOptionHint}</div>
+                    </li>
+                  );
+                }
                 return (
                   <li
                     key={c.id}
@@ -236,7 +300,7 @@ function Login({ onLogin, language, onLanguageChange }) {
                 className="text-sm text-slate-600 underline hover:text-slate-800 disabled:opacity-60">
                 {t.changeUser}
               </button>
-              <button type="button" onClick={() => enterCompany(preAuth?.companies?.[highlight])} disabled={loading}
+              <button type="button" onClick={() => enterCompany(options[highlight])} disabled={loading}
                 className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 transition-colors">
                 {loading ? "..." : t.loginButton}
               </button>

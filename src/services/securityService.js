@@ -48,6 +48,23 @@ export async function selectCompanyRequest(preAuthToken, companyId) {
 }
 
 /**
+ * Plataforma (2026-12-07) -- paso 2 sin empresa, solo para el administrador
+ * de plataforma. La sesión no tiene empresa y solo llega a /v1/platform/**.
+ */
+export async function selectPlatformRequest(preAuthToken) {
+  try {
+    const response = await api.post(
+      '/auth/select-platform',
+      {},
+      { headers: { Authorization: `Bearer ${preAuthToken}` } }
+    );
+    return response.data?.data;
+  } catch (error) {
+    throw authError(error);
+  }
+}
+
+/**
  * Retrieves the complete list of managed users within the active tenant context.
  * Note: Authentication token and Tenant ID are automatically injected via API Interceptor.
  * @returns {Promise<Object>} The user accounts array wrapped in the system response wrapper.

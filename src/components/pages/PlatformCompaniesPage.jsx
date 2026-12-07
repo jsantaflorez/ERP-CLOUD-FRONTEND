@@ -65,6 +65,10 @@ const TEXT = {
     adminNew: "usuario nuevo",
     adminExisting: "usuario existente, con acceso agregado",
     resultNext: "Para trabajar en ella, cierra sesión y entra eligiendo la empresa nueva.",
+    listTitle: "Empresas registradas",
+    status: "Estado",
+    active: "Activa",
+    inactive: "Inactiva",
     errorConn: "Error de conexión con el servidor.",
   },
   en: {
@@ -103,6 +107,10 @@ const TEXT = {
     adminNew: "new user",
     adminExisting: "existing user, access added",
     resultNext: "To work in it, sign out and sign in choosing the new company.",
+    listTitle: "Registered companies",
+    status: "Status",
+    active: "Active",
+    inactive: "Inactive",
     errorConn: "Server connection error.",
   },
 };
@@ -123,6 +131,11 @@ function PlatformCompaniesPage({ language = "es" }) {
   const t = TEXT[language] || TEXT.es;
   const { session } = useAuth();
   const activeTenantId = session.companyName || session.companyId;
+  const [companies, setCompanies] = useState([]);
+  const loadCompanies = () =>
+    api.get("/v1/platform/companies")
+      .then((res) => setCompanies(res.data?.data || []))
+      .catch(() => {});
 
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -133,7 +146,9 @@ function PlatformCompaniesPage({ language = "es" }) {
 
   useEffect(() => {
     let cancelled = false;
-    api.get("/v1/cities")
+    // Plataforma: the platform session has no company, so cities come from
+    // the platform endpoint (same list as /v1/cities).
+    api.get("/v1/platform/companies/cities")
       .then((res) => {
         const data = res.data?.success ? res.data.data : res.data;
         if (!cancelled) setCities(Array.isArray(data) ? data : []);
@@ -141,6 +156,7 @@ function PlatformCompaniesPage({ language = "es" }) {
       .catch((err) => {
         if (!cancelled) setError(getApiErrorMessage(err, language, t.errorConn));
       });
+    loadCompanies();
     return () => {
       cancelled = true;
     };
@@ -175,6 +191,7 @@ function PlatformCompaniesPage({ language = "es" }) {
       };
       const res = await api.post("/v1/platform/companies", body);
       setResult(res.data?.data || null);
+      loadCompanies();
       setForm(EMPTY);
       setErrors({});
     } catch (err) {
@@ -266,6 +283,32 @@ function PlatformCompaniesPage({ language = "es" }) {
           </Button>
         </div>
       </form>
+
+      <div className={`${CARD} overflow-hidden`}>
+        <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-black uppercase tracking-widest text-slate-500">
+          {t.listTitle} ({companies.length})
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <th className="px-4 py-2">{t.legalName}</th>
+              <th className="px-4 py-2">NIT</th>
+              <th className="px-4 py-2">{t.resultId}</th>
+              <th className="px-4 py-2">{t.status}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {companies.map((c) => (
+              <tr key={c.id}>
+                <td className="px-4 py-2 font-medium text-slate-800">{c.legalName}</td>
+                <td className="px-4 py-2 tabular-nums text-slate-600">{c.taxId}</td>
+                <td className="px-4 py-2 text-slate-600">{c.tenantId}</td>
+                <td className="px-4 py-2 text-slate-600">{c.active ? t.active : t.inactive}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

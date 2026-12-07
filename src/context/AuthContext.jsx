@@ -109,8 +109,12 @@ export function AuthProvider({ children }) {
   // (GET /v1/session/permissions): a reload, or a session opened before
   // permissions were part of the login payload, gets the real ones.
   const hasToken = Boolean(session.token);
+  // Plataforma (2026-12-07): the platform session has no company; it only
+  // reaches /v1/platform/**, so it must not ask for per-company permissions
+  // (that answers 401 and would end the session).
+  const isPlatformSession = hasToken && !session.companyId;
   useEffect(() => {
-    if (!hasToken) return;
+    if (!hasToken || isPlatformSession) return;
     let cancelled = false;
     api.get("/v1/session/permissions")
       .then((res) => {
@@ -127,7 +131,7 @@ export function AuthProvider({ children }) {
         // permissions stay (the backend decides anyway).
       });
     return () => { cancelled = true; };
-  }, [hasToken]);
+  }, [hasToken, isPlatformSession]);
 
   /** ¿El usuario tiene alguno de estos permisos en la empresa activa? */
   const can = useCallback((...codes) => canAny(session, ...codes), [session]);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Login from "./components/Login";
 import Dashboard from "./components/pages/Dashboard";
+import PlatformShell from "./components/PlatformShell";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 
 function App() {
@@ -80,6 +81,12 @@ function AppShell() {
     setLanguage(lang);
     localStorage.setItem("erp_language", lang);
   };
+
+  // Plataforma (2026-12-07): the platform session (no company) gets its own
+  // shell -- the company Dashboard would call per-company endpoints.
+  if (user?.platform) {
+    return <PlatformShell user={user} onLogout={handleLogout} language={language} onLanguageChange={handleLanguageChange} />;
+  }
 
   return user ? (
     <Dashboard

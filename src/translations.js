@@ -7,6 +7,8 @@ const translations = {
     user: "Usuario",
     password: "Contraseña",
     selectCompany: "Selecciona la empresa",
+    platformOption: "Plataforma (administración)",
+    platformOptionHint: "Crear y administrar empresas; no entra a los datos de ninguna.",
     // B1 (2026-11-25): paso 2 del ingreso.
     loginGreeting: "Hola,",
     companyTaxId: "NIT",
@@ -69,6 +71,8 @@ const translations = {
     user: "Username",
     password: "Password",
     selectCompany: "Select the company",
+    platformOption: "Platform (administration)",
+    platformOptionHint: "Create and manage companies; does not enter any company's data.",
     loginGreeting: "Hello,",
     companyTaxId: "Tax ID",
     loginCompanyHint: "↑ ↓ to move · Enter to sign in · Esc to go back",
