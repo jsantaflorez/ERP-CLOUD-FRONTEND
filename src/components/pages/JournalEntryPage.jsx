@@ -15,6 +15,7 @@ import AmountInput from "../ui/AmountInput";
 import { formatMoney } from "../../utils/amountFormat";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import { P } from "../../utils/permissions";
 import { getApiErrorMessage } from "../../constants/apiErrors";
 import { fetchJournalBook } from "../../utils/journalBook";
 import * as XLSX from "xlsx";
@@ -1966,6 +1967,15 @@ function JeFormView({
   const [accountModalIndex, setAccountModalIndex] = useState(null);
   const [costCenterModalIndex, setCostCenterModalIndex] = useState(null);
   const [thirdPartyModalIndex, setThirdPartyModalIndex] = useState(null);
+  // V24 (perfiles restringidos): the "+" quick-create buttons (and F2) only
+  // for what the profile may create -- a Digitador creates third parties,
+  // not accounts or cost centers.
+  const { can } = useAuth();
+  const quickCreate = {
+    account: can(P.ACCOUNT_PLAN_CREATE),
+    thirdParty: can(P.THIRD_PARTY_CREATE),
+    costCenter: can(P.MASTER_DATA_EDIT),
+  };
 
   // NEW (2026-10-19, user request): keyboard-first grid entry -- Tab
   // already moves between native/disabled-aware fields correctly once
@@ -2129,7 +2139,9 @@ function JeFormView({
     // el modal el foco vuelve al mismo campo.
     if (e.key === "F2") {
       const key = focusedFieldKey(index, e.target);
-      const opener = { account: setAccountModalIndex, thirdParty: setThirdPartyModalIndex, costCenter: setCostCenterModalIndex }[key];
+      const opener = quickCreate[key]
+        ? { account: setAccountModalIndex, thirdParty: setThirdPartyModalIndex, costCenter: setCostCenterModalIndex }[key]
+        : null;
       if (opener) { e.preventDefault(); opener(index); }
       return;
     }
@@ -2400,11 +2412,13 @@ function JeFormView({
                           placeholder={t.selectAccount}
                           noResultsLabel={t.noAccountMatches}
                         />
+                        {quickCreate.account && (
                         <button type="button" onClick={() => setAccountModalIndex(index)}
                           title={`${t.newAccountQuick} (F2)`} tabIndex={-1}
                           className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 text-lg leading-none">
                           +
                         </button>
+                        )}
                       </div>
                       {/* 2026-11-26: lo que pide la cuenta elegida, a la vista en la línea. */}
                       {acc && <CatalogChips chips={describeLineAccount(acc).chips} className="mt-1" />}
@@ -2431,11 +2445,13 @@ function JeFormView({
                               placeholder={t.selectThirdParty}
                               noResultsLabel={t.noThirdPartyMatches}
                             />
+                            {quickCreate.thirdParty && (
                             <button type="button" onClick={() => setThirdPartyModalIndex(index)}
                               title={`${t.newThirdPartyQuick} (F2)`} tabIndex={-1}
                               className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 text-lg leading-none">
                               +
                             </button>
+                            )}
                           </div>
                           {lineErr.thirdPartyId && <p className="text-[10px] text-red-700 mt-1">{lineErr.thirdPartyId}</p>}
                           {!item.thirdPartyId && prevThirdParty && (
@@ -2468,11 +2484,13 @@ function JeFormView({
                                 <option key={c.id} value={c.id}>{c.code} - {c.name}</option>
                               ))}
                             </select>
+                            {quickCreate.costCenter && (
                             <button type="button" onClick={() => setCostCenterModalIndex(index)}
                               title={`${t.newCostCenterQuick} (F2)`} tabIndex={-1}
                               className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg border border-gray-200 text-slate-500 hover:text-blue-600 hover:border-blue-300 text-lg leading-none">
                               +
                             </button>
+                            )}
                           </div>
                           {lineErr.costCenterId && <p className="text-[10px] text-red-700 mt-1">{lineErr.costCenterId}</p>}
                           {!item.costCenterId && prevCostCenter && (
