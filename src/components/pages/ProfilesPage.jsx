@@ -198,10 +198,11 @@ function ProfilesPage({ language = "es" }) {
     setPanel({ mode: "new", role: null });
   };
 
-  const openRole = (role) => {
+  // Ver = solo lectura (todos); Editar = solo los perfiles propios.
+  const openRole = (role, mode) => {
     setForm({ name: role.name, permissionCodes: [...role.permissionCodes], copyFromRoleId: null });
     setError("");
-    setPanel({ mode: role.systemRole ? "view" : "edit", role });
+    setPanel({ mode: role.systemRole ? "view" : mode, role });
   };
 
   const openDuplicate = (role) => {
@@ -322,8 +323,8 @@ function ProfilesPage({ language = "es" }) {
                     <RowActions
                       labels={t}
                       itemLabel={role.name}
-                      onView={role.systemRole ? () => openRole(role) : undefined}
-                      onEdit={role.systemRole ? undefined : () => openRole(role)}
+                      onView={() => openRole(role, "view")}
+                      onEdit={role.systemRole ? undefined : () => openRole(role, "edit")}
                       reserveEdit
                       menuItems={[
                         { key: "dup", label: t.duplicate, onClick: () => openDuplicate(role) },
@@ -351,7 +352,13 @@ function ProfilesPage({ language = "es" }) {
           footer={
             readOnly ? (
               <>
-                <Button type="button" variant="primary" size="lg" onClick={() => openDuplicate(panel.role)}>
+                {!panel.role.systemRole && (
+                  <Button type="button" variant="primary" size="lg" onClick={() => openRole(panel.role, "edit")}>
+                    {t.edit}
+                  </Button>
+                )}
+                <Button type="button" variant={panel.role.systemRole ? "primary" : "secondary"} size="lg"
+                  onClick={() => openDuplicate(panel.role)}>
                   {t.duplicate}
                 </Button>
                 <Button type="button" variant="secondary" size="lg" onClick={closePanel}>{t.close}</Button>
@@ -363,7 +370,9 @@ function ProfilesPage({ language = "es" }) {
         >
           <div className="space-y-5">
             {readOnly ? (
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{t.lockedNote}</p>
+              panel.role.systemRole && (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{t.lockedNote}</p>
+              )
             ) : (
               <Field label={t.name} error={error}>
                 <input
