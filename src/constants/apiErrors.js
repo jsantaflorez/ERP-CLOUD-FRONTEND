@@ -70,6 +70,9 @@ export const API_ERROR_LABELS = {
     // once a month or fiscal year has been explicitly closed.
     TAX_RATE_CHANGE_NEEDS_NEW_RATE: "La tarifa no se cambia editando el impuesto: use «Nueva tarifa desde» para que quede el historial.",
     TAX_RATE_START_NOT_AFTER_CURRENT: "La nueva tarifa debe empezar después de la fecha en que empezó la tarifa vigente.",
+    INVALID_FISCAL_RESPONSIBILITY: "Esa responsabilidad fiscal no corresponde al país de la ciudad del tercero.",
+    FISCAL_RESPONSIBILITY_NOT_APPLICABLE_ALONE: "«R-99-PN No aplica» no se puede combinar con otras responsabilidades.",
+    ADDRESS_CITY_REQUIRED: "La dirección de facturación o de entrega necesita una ciudad.",
     DIAN_TAX_CODE_REQUIRED: "Elija el código DIAN del tributo de este impuesto.",
     INVALID_DIAN_TAX_CODE: "El código DIAN del tributo no es válido.",
     INVALID_CURRENCY: "La moneda de una línea no es un código válido (ISO 4217, por ejemplo USD).",
@@ -223,6 +226,9 @@ export const API_ERROR_LABELS = {
     // once a month or fiscal year has been explicitly closed.
     TAX_RATE_CHANGE_NEEDS_NEW_RATE: "The rate is not changed by editing the tax: use \"New rate from\" so the history is kept.",
     TAX_RATE_START_NOT_AFTER_CURRENT: "The new rate must start after the date the current rate started.",
+    INVALID_FISCAL_RESPONSIBILITY: "That fiscal responsibility does not belong to the country of the third party's city.",
+    FISCAL_RESPONSIBILITY_NOT_APPLICABLE_ALONE: "“R-99-PN Not applicable” cannot be combined with other responsibilities.",
+    ADDRESS_CITY_REQUIRED: "The billing or shipping address needs a city.",
     DIAN_TAX_CODE_REQUIRED: "Choose the DIAN tax code of this tax.",
     INVALID_DIAN_TAX_CODE: "The DIAN tax code is not valid.",
     INVALID_CURRENCY: "A line's currency is not a valid code (ISO 4217, e.g. USD).",

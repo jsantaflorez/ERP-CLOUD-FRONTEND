@@ -55,7 +55,24 @@ const initialForm = {
   cityId: "",
   defaultCostCenterId: "",
   active: true,
+  // C7 (2026-12-07): roles, RUT responsibilities and the optional billing /
+  // shipping addresses (the main one is address + cityId above).
+  roles: [],
+  fiscalResponsibilityIds: [],
+  billingAddress: "",
+  billingCityId: "",
+  shippingAddress: "",
+  shippingCityId: "",
 };
+
+// C7: the 5 fixed roles (ThirdPartyRole in the backend), several per third party.
+const ROLE_OPTIONS = ["CUSTOMER", "SUPPLIER", "EMPLOYEE", "PARTNER", "OTHER"];
+const ROLE_LABELS = {
+  es: { CUSTOMER: "Cliente", SUPPLIER: "Proveedor", EMPLOYEE: "Empleado", PARTNER: "Socio/Accionista", OTHER: "Otro" },
+  en: { CUSTOMER: "Customer", SUPPLIER: "Supplier", EMPLOYEE: "Employee", PARTNER: "Partner/Shareholder", OTHER: "Other" },
+};
+// RUT "No aplica": goes alone (the backend rejects it combined).
+const NOT_APPLICABLE_CODE = "R-99-PN";
 
 // Returns the first (canonical) tax regime option valid for a given
 // personType, per TAX_REGIMES_BY_PERSON. Used both to reset the field
@@ -119,6 +136,8 @@ const FIELD_TAB_MAP = {
   firstName: "basic",
   lastName: "basic",
   cityId: "location",
+  billingCityId: "location",
+  shippingCityId: "location",
   taxRegime: "accounting",
 };
 
@@ -141,6 +160,8 @@ function ThirdPartyPage({ language = "es", autoOpenSiewin = false, onAutoOpenSie
   const [cities, setCities]                     = useState([]);
   const [costCenters, setCostCenters]           = useState([]);
   const [form, setForm]                         = useState(initialForm);
+  // C7: RUT responsibility catalog of the country of the chosen city.
+  const [fiscalCatalog, setFiscalCatalog]       = useState([]);
   const [errors, setErrors]                     = useState({});
   const [open, setOpen]                         = useState(false);
   const [activeTab, setActiveTab]               = useState("basic"); // 'basic', 'location', 'accounting'
@@ -228,6 +249,14 @@ function ThirdPartyPage({ language = "es", autoOpenSiewin = false, onAutoOpenSie
       address: "Dirección",
       city: "Ciudad / Municipio",
       costCenter: "Centro de Costo por Defecto",
+      roles: "Roles",
+      fiscalResponsibilities: "Responsabilidades fiscales (RUT casilla 53)",
+      notApplicableHint: "«R-99-PN No aplica» no se combina con otras.",
+      billingSection: "Dirección de facturación (opcional)",
+      shippingSection: "Dirección de entrega (opcional)",
+      billingCity: "Ciudad de facturación",
+      shippingCity: "Ciudad de entrega",
+      otherAddress: "Dirección",
       active: "Activo",
       inactive: "Inactivo",
       actions: "Acciones",
@@ -323,6 +352,14 @@ function ThirdPartyPage({ language = "es", autoOpenSiewin = false, onAutoOpenSie
       address: "Address",
       city: "City",
       costCenter: "Default Cost Center",
+      roles: "Roles",
+      fiscalResponsibilities: "Fiscal responsibilities (RUT box 53)",
+      notApplicableHint: "“R-99-PN Not applicable” cannot be combined.",
+      billingSection: "Billing address (optional)",
+      shippingSection: "Shipping address (optional)",
+      billingCity: "Billing city",
+      shippingCity: "Shipping city",
+      otherAddress: "Address",
       active: "Active",
       inactive: "Inactive",
       actions: "Actions",
@@ -409,6 +446,8 @@ function ThirdPartyPage({ language = "es", autoOpenSiewin = false, onAutoOpenSie
     personType: t.type,
     taxRegime: t.regime,
     cityId: t.city,
+    billingCityId: t.billingCity,
+    shippingCityId: t.shippingCity,
     businessName: t.businessName,
     firstName: t.firstName,
     lastName: t.lastName,
@@ -578,12 +617,27 @@ const loadCatalogs = async () => {
       cityId:               item.cityId != null ? String(item.cityId) : "",
       defaultCostCenterId:  item.defaultCostCenterId != null ? String(item.defaultCostCenterId) : "",
       active:               item.active ?? true,
+      roles:                item.roles || [],
+      fiscalResponsibilityIds: [],
+      billingAddress: "",
+      billingCityId: "",
+      shippingAddress: "",
+      shippingCityId: "",
     });
     setErrors({});
     setEditingId(item.id);
     editingIdRef.current = item.id;
     setActiveTab("basic");
     setOpen(true);
+    // C7: the list only brings the roles; responsibilities and addresses
+    // come with the full record.
+    api.get(`/v1/third-parties/${item.id}`)
+      .then((res) => {
+        const d = res.data?.data;
+        if (!d || editingIdRef.current !== item.id) return;
+        setForm((prev) => ({ ...prev, ...childrenToForm(d) }));
+      })
+      .catch(() => {});
   };
 
   const closePanel = () => {
@@ -595,7 +649,57 @@ const loadCatalogs = async () => {
   const openViewPanel = (item) => {
     setViewItem(item);
     setViewTab("basic");
+    api.get(`/v1/third-parties/${item.id}`)
+      .then((res) => {
+        const d = res.data?.data;
+        if (d) setViewItem((prev) => (prev && prev.id === d.id ? d : prev));
+      })
+      .catch(() => {});
   };
+
+  // C7: roles / responsibilities toggles.
+  const toggleRole = (role) =>
+    setForm((prev) => ({
+      ...prev,
+      roles: prev.roles.includes(role) ? prev.roles.filter((r) => r !== role) : [...prev.roles, role],
+    }));
+
+  const toggleResponsibility = (item) =>
+    setForm((prev) => {
+      const selected = prev.fiscalResponsibilityIds.includes(item.id);
+      if (selected) {
+        return { ...prev, fiscalResponsibilityIds: prev.fiscalResponsibilityIds.filter((id) => id !== item.id) };
+      }
+      if (item.code === NOT_APPLICABLE_CODE) {
+        return { ...prev, fiscalResponsibilityIds: [item.id] };
+      }
+      const notApplicableIds = fiscalCatalog.filter((f) => f.code === NOT_APPLICABLE_CODE).map((f) => f.id);
+      return {
+        ...prev,
+        fiscalResponsibilityIds: [...prev.fiscalResponsibilityIds.filter((id) => !notApplicableIds.includes(id)), item.id],
+      };
+    });
+
+  // C7: catalog for the country of the chosen city; drops selections that
+  // do not belong to it (e.g. the city moved to another country).
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    api.get("/v1/third-parties/fiscal-responsibilities", { params: form.cityId ? { cityId: form.cityId } : {} })
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data?.data || [];
+        setFiscalCatalog(list);
+        setForm((prev) => ({
+          ...prev,
+          fiscalResponsibilityIds: prev.fiscalResponsibilityIds.filter((id) => list.some((f) => f.id === id)),
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, form.cityId]);
 
   const closeViewPanel = () => {
     setViewItem(null);
@@ -667,6 +771,8 @@ const loadCatalogs = async () => {
     if (!form.personType?.trim()) errs.personType = t.required;
     if (!form.taxRegime?.trim()) errs.taxRegime = t.required;
     if (!form.cityId) errs.cityId = t.required;
+    if (form.billingAddress?.trim() && !form.billingCityId) errs.billingCityId = t.required;
+    if (form.shippingAddress?.trim() && !form.shippingCityId) errs.shippingCityId = t.required;
 
     if (form.personType === "JURIDICA") {
       if (!form.businessName?.trim()) errs.businessName = t.required;
@@ -722,8 +828,17 @@ const loadCatalogs = async () => {
 // We activate the loading state right before the request
     setIsSaving(true);
 
+    const { billingAddress, billingCityId, shippingAddress, shippingCityId, ...formFields } = form;
     const payload = {
-      ...form,
+      ...formFields,
+      // C7: roles, responsibilities and the optional addresses (an address
+      // without a city is not sent, i.e. it is removed).
+      roles:                   form.roles,
+      fiscalResponsibilityIds: form.fiscalResponsibilityIds,
+      addresses: [
+        { type: "BILLING", address: billingAddress?.trim() || null, cityId: billingCityId ? Number(billingCityId) : null },
+        { type: "SHIPPING", address: shippingAddress?.trim() || null, cityId: shippingCityId ? Number(shippingCityId) : null },
+      ].filter((a) => a.cityId != null),
       documentNumber:      form.documentNumber.trim(),
       verificationDigit:   form.verificationDigit !== "" ? Number(form.verificationDigit) : null,
       tradeName:           form.tradeName?.trim() || null,
@@ -1207,13 +1322,14 @@ const loadCatalogs = async () => {
                   <th className={TH}>{t.name}</th>
                   <th className={TH}>{t.type}</th>
                   <th className={TH}>{t.regime}</th>
+                  <th className={TH}>{t.roles}</th>
                   <th className={TH_ACTIONS}><span className="sr-only">{t.actions}</span></th>
                 </tr>
               </thead>
               <tbody className={TBODY} onKeyDown={rowNavKeyDown}>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-16 text-center text-slate-500">{t.noResults}</td>
+                    <td colSpan={6} className="py-16 text-center text-slate-500">{t.noResults}</td>
                   </tr>
                 ) : (
                   paging.pageItems.map((item) => {
@@ -1232,6 +1348,15 @@ const loadCatalogs = async () => {
                         </td>
                         <td className={`${TD} whitespace-nowrap text-slate-600`}>
                           {getRegimeDisplayLabel(item.taxRegime, item.personType, language, t)}
+                        </td>
+                        <td className={`${TD} text-slate-600`}>
+                          <div className="flex flex-wrap gap-1">
+                            {(item.roles || []).map((r) => (
+                              <span key={r} className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                {ROLE_LABELS[language]?.[r] || r}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className={TD_ACTIONS}>
                           <RowActions
@@ -1355,6 +1480,31 @@ const loadCatalogs = async () => {
                                     <input name="tradeName" value={form.tradeName} onChange={handleChange} className={inputCls()} placeholder="" />
                                   </Field>
                                 </div>
+
+                                {/* C7: roles, several per third party */}
+                                <div className="md:col-span-2">
+                                  <span className={labelClass}>{t.roles}</span>
+                                  <div className="mt-1 flex flex-wrap gap-2">
+                                    {ROLE_OPTIONS.map((role) => {
+                                      const on = form.roles.includes(role);
+                                      return (
+                                        <button
+                                          key={role}
+                                          type="button"
+                                          aria-pressed={on}
+                                          onClick={() => toggleRole(role)}
+                                          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                            on
+                                              ? "border-blue-600 bg-blue-50 text-blue-700"
+                                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                          }`}
+                                        >
+                                          {ROLE_LABELS[language]?.[role] || role}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
                               </>
                             )}
 
@@ -1395,6 +1545,32 @@ const loadCatalogs = async () => {
                                     <input type="email" name="billingEmail" value={form.billingEmail} onChange={handleChange} className={inputCls()} placeholder="Ej.:facturacion@correo.com" />
                                   </Field>
                                 </div>
+
+                                {/* C7: optional billing / shipping addresses */}
+                                {[
+                                  { key: "billing", title: t.billingSection, cityLabel: t.billingCity },
+                                  { key: "shipping", title: t.shippingSection, cityLabel: t.shippingCity },
+                                ].map(({ key, title, cityLabel }) => (
+                                  <div key={key} className="md:col-span-2 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 md:grid-cols-2">
+                                    <p className="md:col-span-2 text-[11px] font-black uppercase tracking-widest text-slate-500">{title}</p>
+                                    <Field label={cityLabel} error={errors[`${key}CityId`]}>
+                                      <select
+                                        name={`${key}CityId`}
+                                        value={form[`${key}CityId`]}
+                                        onChange={handleChange}
+                                        className={inputCls(errors[`${key}CityId`])}
+                                      >
+                                        <option value="">{t.selectOption}</option>
+                                        {cities.map((c) => (
+                                          <option key={c.id} value={c.id}>{c.name}</option>
+                                        ))}
+                                      </select>
+                                    </Field>
+                                    <Field label={t.otherAddress}>
+                                      <input name={`${key}Address`} value={form[`${key}Address`]} onChange={handleChange} className={inputCls()} />
+                                    </Field>
+                                  </div>
+                                ))}
                               </>
                             )}
 
@@ -1426,6 +1602,25 @@ const loadCatalogs = async () => {
                                  <p className="mt-1 text-[11px] text-slate-500">
                                    {t.regimeHint} <strong>{form.personType === "JURIDICA" ? t.juridica : t.natural}</strong>
                                  </p>
+                               </div>
+
+                               {/* C7: RUT responsibilities of the city's country */}
+                               <div className="md:col-span-2">
+                                 <span className={labelClass}>{t.fiscalResponsibilities}</span>
+                                 <div className="mt-1 space-y-1.5 rounded-lg border border-slate-200 p-3">
+                                   {fiscalCatalog.map((f) => (
+                                     <label key={f.id} className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                                       <input
+                                         type="checkbox"
+                                         checked={form.fiscalResponsibilityIds.includes(f.id)}
+                                         onChange={() => toggleResponsibility(f)}
+                                       />
+                                       <span className="font-semibold tabular-nums">{f.code}</span>
+                                       <span>{f.name}</span>
+                                     </label>
+                                   ))}
+                                 </div>
+                                 <p className="mt-1 text-[11px] text-slate-500">{t.notApplicableHint}</p>
                                </div>
 
                                <div className="md:col-span-2 pt-2">
@@ -1643,6 +1838,13 @@ const loadCatalogs = async () => {
                     <div className="md:col-span-2">
                       <DataRow label={t.active} value={viewItem.active ? t.yes : t.no} t={t} />
                     </div>
+                    <div className="md:col-span-2">
+                      <DataRow
+                        label={t.roles}
+                        value={(viewItem.roles || []).map((r) => ROLE_LABELS[language]?.[r] || r).join(", ")}
+                        t={t}
+                      />
+                    </div>
                   </>
                 )}
 
@@ -1662,6 +1864,17 @@ const loadCatalogs = async () => {
                     <div className="md:col-span-2">
                       <DataRow label={t.billingEmail} value={viewItem.billingEmail} t={t} />
                     </div>
+                    {(viewItem.addresses || [])
+                      .filter((a) => a.type !== "MAIN")
+                      .map((a) => (
+                        <div key={a.type} className="md:col-span-2">
+                          <DataRow
+                            label={a.type === "BILLING" ? t.billingSection : t.shippingSection}
+                            value={[a.address, a.cityName].filter(Boolean).join(" — ")}
+                            t={t}
+                          />
+                        </div>
+                      ))}
                   </>
                 )}
 
@@ -1681,6 +1894,13 @@ const loadCatalogs = async () => {
                     <div className="md:col-span-2">
                       <DataRow label={t.costCenter} value={getCostCenterLabel(viewItem.defaultCostCenterId)} t={t} />
                     </div>
+                    <div className="md:col-span-2">
+                      <DataRow
+                        label={t.fiscalResponsibilities}
+                        value={(viewItem.fiscalResponsibilities || []).map((f) => `${f.code} ${f.name}`).join(", ")}
+                        t={t}
+                      />
+                    </div>
                   </>
                 )}
 
@@ -1690,6 +1910,21 @@ const loadCatalogs = async () => {
       )}
     </div>
   );
+}
+
+// C7: roles / responsibilities / billing and shipping addresses of a full
+// third-party record, in form shape.
+function childrenToForm(d) {
+  const billing = (d.addresses || []).find((a) => a.type === "BILLING");
+  const shipping = (d.addresses || []).find((a) => a.type === "SHIPPING");
+  return {
+    roles: d.roles || [],
+    fiscalResponsibilityIds: (d.fiscalResponsibilities || []).map((f) => f.id),
+    billingAddress: billing?.address || "",
+    billingCityId: billing?.cityId != null ? String(billing.cityId) : "",
+    shippingAddress: shipping?.address || "",
+    shippingCityId: shipping?.cityId != null ? String(shipping.cityId) : "",
+  };
 }
 
 // Campos con el estilo común del sistema (ui/tokens), como en Documentos.
