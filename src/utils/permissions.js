@@ -30,6 +30,7 @@ export const P = {
   USER_ADMIN: "USER_ADMIN",
   AUDIT_VIEW: "AUDIT_VIEW", // V18 (bitácora): solo Administrador
   THIRD_PARTY_CREATE: "THIRD_PARTY_CREATE", // V24: crear terceros sin editarlos
+  PLATFORM_ADMIN: "PLATFORM_ADMIN", // V26: marca global de plataforma (alta de empresas), fuera de los perfiles
 };
 
 const ALL = Object.values(P);
@@ -48,7 +49,6 @@ const VIEWER = [P.JOURNAL_ENTRY_READ, P.ACCOUNT_PLAN_READ, P.MASTER_DATA_READ, P
 
 // Misma matriz por defecto que V10__permissions_matrix.sql.
 const DEFAULT_BY_ROLE = {
-  SYS_ADMIN: ALL,
   COMPANY_ADMIN: ALL,
   ACCOUNTANT,
   DIGITADOR,
