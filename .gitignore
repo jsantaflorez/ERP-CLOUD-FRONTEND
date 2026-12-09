@@ -158,3 +158,6 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Production build settings (no secrets): Firebase Hosting same-origin API
+!.env.production
