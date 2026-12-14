@@ -1,8 +1,11 @@
 // PlatformCompaniesPage.jsx — Alta de empresas (paso 4, 2026-12-07).
 // Solo para el administrador de plataforma (users.platform_admin, V26):
-// crea una empresa lista para trabajar en un solo paso — empresa, 5 perfiles
+// crea una empresa lista para trabajar en un solo paso — empresa, 4 perfiles
 // estándar, PUC (opcional), tipos CE/RC/NC/CC/FV y el primer administrador
 // (nuevo o existente). Todo o nada: si algo falla, no queda nada creado.
+// Activación por paquetes (V28, 2026-12-12): con un PUC que tiene paquetes
+// (comercial) se elige tipo de entidad, sectores y módulos; solo eso (más la
+// base mínima) queda activo, el resto inactivo y disponible para activar.
 import { useEffect, useState } from "react";
 import Field from "../ui/Field";
 import { inputClass, labelClass } from "../ui/tokens";
@@ -26,6 +29,9 @@ const EMPTY = {
   adminFirstName: "",
   adminLastName: "",
   adminPassword: "",
+  entityType: "",
+  sectors: [],
+  modules: [],
 };
 
 const TEXT = {
@@ -50,7 +56,14 @@ const TEXT = {
     adminFirstName: "Nombre",
     adminLastName: "Apellido",
     adminPassword: "Contraseña inicial",
-    includes: "Se crea con: 5 perfiles estándar, tipos de documento CE, RC, NC, CC y FV, y el plan de cuentas elegido.",
+    includes: "Se crea con: 4 perfiles estándar, tipos de documento CE, RC, NC, CC y FV, y el plan de cuentas elegido.",
+    activation: "Cuentas activas del plan",
+    activationHint: "Quedan activas la base mínima y lo que marques aquí. El resto del PUC queda inactivo y la empresa lo activa cuando lo necesite.",
+    entityType: "Tipo de entidad (define la cuenta de capital)",
+    sectors: "Sector económico (según el RUT; uno o varios)",
+    modules: "Módulos opcionales",
+    selectAtLeastOneSector: "Marca al menos un sector",
+    resultActive: "Cuentas activas",
     create: "Crear empresa",
     creating: "Creando...",
     clear: "Limpiar",
@@ -92,7 +105,14 @@ const TEXT = {
     adminFirstName: "First name",
     adminLastName: "Last name",
     adminPassword: "Initial password",
-    includes: "Created with: 5 standard profiles, document types CE, RC, NC, CC and FV, and the chosen chart.",
+    includes: "Created with: 4 standard profiles, document types CE, RC, NC, CC and FV, and the chosen chart.",
+    activation: "Active accounts of the chart",
+    activationHint: "The minimum base and what you check here stay active. The rest of the PUC stays inactive and the company activates it when needed.",
+    entityType: "Entity type (defines the capital account)",
+    sectors: "Economic sector (per the RUT; one or more)",
+    modules: "Optional modules",
+    selectAtLeastOneSector: "Check at least one sector",
+    resultActive: "Active accounts",
     create: "Create company",
     creating: "Creating...",
     clear: "Clear",
@@ -143,6 +163,37 @@ function PlatformCompaniesPage({ language = "es" }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  // V28: packages of the chosen template (empty = template without packages).
+  const [packages, setPackages] = useState([]);
+  const entityPackages = packages.filter((p) => p.kind === "ENTITY");
+  const sectorPackages = packages.filter((p) => p.kind === "SECTOR");
+  const modulePackages = packages.filter((p) => p.kind === "MODULE");
+  const usesPackages = Boolean(form.chartTemplate) && packages.length > 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!form.chartTemplate) {
+      setPackages([]);
+      return undefined;
+    }
+    api.get("/v1/platform/companies/chart-packages", { params: { template: form.chartTemplate } })
+      .then((res) => {
+        const data = res.data?.success ? res.data.data : res.data;
+        if (!cancelled) setPackages(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setPackages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.chartTemplate]);
+
+  const toggleIn = (name, code) =>
+    setForm((prev) => ({
+      ...prev,
+      [name]: prev[name].includes(code) ? prev[name].filter((c) => c !== code) : [...prev[name], code],
+    }));
 
   useEffect(() => {
     let cancelled = false;
@@ -170,6 +221,10 @@ function PlatformCompaniesPage({ language = "es" }) {
     ["legalName", "taxId", "cityId", "email", "adminEmail"].forEach((k) => {
       if (!String(form[k] || "").trim()) errs[k] = t.required;
     });
+    if (usesPackages) {
+      if (!form.entityType) errs.entityType = t.required;
+      if (form.sectors.length === 0) errs.sectors = t.selectAtLeastOneSector;
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -188,6 +243,9 @@ function PlatformCompaniesPage({ language = "es" }) {
         adminFirstName: form.adminFirstName.trim() || null,
         adminLastName: form.adminLastName.trim() || null,
         adminPassword: form.adminPassword || null,
+        entityType: usesPackages ? form.entityType : null,
+        sectors: usesPackages ? form.sectors : null,
+        modules: usesPackages ? form.modules : null,
       };
       const res = await api.post("/v1/platform/companies", body);
       setResult(res.data?.data || null);
@@ -216,6 +274,7 @@ function PlatformCompaniesPage({ language = "es" }) {
             <li>{t.resultId}: <span className="font-semibold">{result.tenantId}</span></li>
             <li>{t.resultProfiles}: {(result.profiles || []).join(", ")}</li>
             <li>{t.resultAccounts}: {result.accountsImported}</li>
+            {result.accountsActive != null && <li>{t.resultActive}: {result.accountsActive}</li>}
             <li>{t.resultTypes}: {(result.documentTypes || []).join(", ")}</li>
             <li>{t.resultAdmin}: {result.adminEmail} ({result.adminCreated ? t.adminNew : t.adminExisting})</li>
           </ul>
@@ -262,6 +321,44 @@ function PlatformCompaniesPage({ language = "es" }) {
             </select>
           </Field>
         </fieldset>
+
+        {usesPackages && (
+          <fieldset className="space-y-4 border-t border-slate-100 pt-5">
+            <legend className={`${labelClass} mb-2`}>{t.activation}</legend>
+            <p className="-mt-2 text-[11px] text-slate-500">{t.activationHint}</p>
+            <Field label={t.entityType} error={errors.entityType}>
+              <select value={form.entityType} onChange={set("entityType")} className={inputClass(Boolean(errors.entityType))}>
+                <option value="">{t.selectOption}</option>
+                {entityPackages.map((p) => (
+                  <option key={p.code} value={p.code}>{p.name}</option>
+                ))}
+              </select>
+            </Field>
+            <div>
+              <p className={labelClass}>{t.sectors}</p>
+              <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+                {sectorPackages.map((p) => (
+                  <label key={p.code} className="flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={form.sectors.includes(p.code)} onChange={() => toggleIn("sectors", p.code)} />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+              {errors.sectors && <p className="mt-1 text-xs text-red-600">{errors.sectors}</p>}
+            </div>
+            <div>
+              <p className={labelClass}>{t.modules}</p>
+              <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
+                {modulePackages.map((p) => (
+                  <label key={p.code} className="flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={form.modules.includes(p.code)} onChange={() => toggleIn("modules", p.code)} />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </fieldset>
+        )}
 
         <fieldset className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 md:grid-cols-2">
           <legend className={`${labelClass} mb-2`}>{t.admin}</legend>

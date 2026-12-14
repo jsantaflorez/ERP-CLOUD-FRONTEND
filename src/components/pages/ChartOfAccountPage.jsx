@@ -253,6 +253,8 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
   // exclusive with each other or with the above.
   const [natureFilter, setNatureFilter]           = useState("ALL");
   const [accountTypeFilter, setAccountTypeFilter] = useState("ALL");
+  // Fase 1 activación (2026-12-12): "ALL" | "ACTIVE" | "INACTIVE".
+  const [statusFilter, setStatusFilter]           = useState("ALL");
   const [requireThirdPartyOnly, setRequireThirdPartyOnly] = useState(false);
   const [requireCostCenterOnly, setRequireCostCenterOnly] = useState(false);
   const [loading, setLoading]       = useState(false);
@@ -448,6 +450,18 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
       accountSingular: "cuenta", accountPlural: "cuentas",
       confirmDeactivate: "¿Desactivar esta cuenta?",
       confirmActivate: "¿Activar esta cuenta?",
+      filterStatusLabel: "Estado",
+      filterActiveOnly: "Activas",
+      filterInactiveOnly: "Inactivas",
+      branchActivateConfirm: (code, n) => `Activar ${code}: se activarán ${n} cuenta(s) (la cuenta, sus subcuentas y sus padres). ¿Continuar?`,
+      branchDeactivateConfirm: (code, n) => `Desactivar la rama ${code}: se desactivarán ${n} cuenta(s).`,
+      branchSkippedIntro: (n) => `Se dejarán activas ${n} cuenta(s):`,
+      branchSkippedMore: (n) => `... y ${n} más.`,
+      branchContinue: "¿Continuar?",
+      branchNothing: "No hay cuentas para cambiar en esta rama.",
+      branchActivated: (n) => `${n} cuenta(s) activada(s).`,
+      branchDeactivated: (n) => `${n} cuenta(s) desactivada(s).`,
+      branchReason: { HAS_MOVEMENTS: "tiene movimientos", TAX: "tiene un impuesto", DOCUMENT_TYPE: "es cuenta de un tipo de documento", CLOSING_ACCOUNT: "es cuenta de cierre" },
       successCreate: "¡Cuenta creada!",
       successUpdate: "¡Actualizada correctamente!",
       successDeactivate: "Cuenta desactivada.",
@@ -605,6 +619,18 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
       accountSingular: "account", accountPlural: "accounts",
       confirmDeactivate: "Deactivate this account?",
       confirmActivate: "Activate this account?",
+      filterStatusLabel: "Status",
+      filterActiveOnly: "Active",
+      filterInactiveOnly: "Inactive",
+      branchActivateConfirm: (code, n) => `Activate ${code}: ${n} account(s) will be activated (the account, its sub-accounts and its parents). Continue?`,
+      branchDeactivateConfirm: (code, n) => `Deactivate branch ${code}: ${n} account(s) will be deactivated.`,
+      branchSkippedIntro: (n) => `${n} account(s) will stay active:`,
+      branchSkippedMore: (n) => `... and ${n} more.`,
+      branchContinue: "Continue?",
+      branchNothing: "There are no accounts to change in this branch.",
+      branchActivated: (n) => `${n} account(s) activated.`,
+      branchDeactivated: (n) => `${n} account(s) deactivated.`,
+      branchReason: { HAS_MOVEMENTS: "has movements", TAX: "has a tax", DOCUMENT_TYPE: "is a document type account", CLOSING_ACCOUNT: "is a closing account" },
       successCreate: "Account created!",
       successUpdate: "Updated successfully!",
       successDeactivate: "Account deactivated.",
@@ -1016,6 +1042,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
   const hasActiveQuickFilter =
     natureFilter !== "ALL" ||
     accountTypeFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
     requireThirdPartyOnly ||
     requireCostCenterOnly;
 
@@ -1036,11 +1063,13 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
       if (natureFilter !== "ALL" && r.nature !== natureFilter) return false;
       if (accountTypeFilter === "POSTING" && !r.postingAccount) return false;
       if (accountTypeFilter === "GROUP" && r.postingAccount) return false;
+      if (statusFilter === "ACTIVE" && !r.active) return false;
+      if (statusFilter === "INACTIVE" && r.active) return false;
       if (requireThirdPartyOnly && !r.requiresThirdParty) return false;
       if (requireCostCenterOnly && !r.requiresCostCenter) return false;
       return true;
     });
-  }, [rows, searchTerm, natureFilter, accountTypeFilter, requireThirdPartyOnly, requireCostCenterOnly, accountCategories, language]);
+  }, [rows, searchTerm, natureFilter, accountTypeFilter, statusFilter, requireThirdPartyOnly, requireCostCenterOnly, accountCategories, language]);
 
   // UI 2026-11-10: códigos que tienen subcuentas, calculado una vez. La
   // tabla lo consulta 3 veces por fila; hasChildren() recorría todo el
@@ -1081,7 +1110,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
   // así un grupo contraído no deja páginas vacías. Ver ui/usePaging.js.
   const paging = usePaging(visibleRows, {
     storageKey: "erp_coa_page_size",
-    resetKey: [searchTerm.trim(), natureFilter, accountTypeFilter, requireThirdPartyOnly, requireCostCenterOnly].join("|"),
+    resetKey: [searchTerm.trim(), natureFilter, accountTypeFilter, statusFilter, requireThirdPartyOnly, requireCostCenterOnly].join("|"),
   });
 
   // FIX: previously depended on `[rows]` only, while filtering using
@@ -1479,21 +1508,48 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
   /**
    * Enables specific legal nodes inside the tenancy database.
    */
-  const handleActivate = async (id) => {
-    if (!window.confirm(t.confirmActivate)) return;
+  // Fase 1 activación (2026-12-12): activar siempre por rama (la cuenta,
+  // sus subcuentas y sus padres) con vista previa; así una subcuenta bajo
+  // un padre inactivo ya no queda bloqueada (PARENT_INACTIVE_CANNOT_ACTIVATE).
+  // Desactivar una cuenta CON subcuentas también va por rama (con las
+  // protecciones del backend); una cuenta sin subcuentas conserva el
+  // desactivar de siempre.
+  const branchConfirmText = (preview, activate) => {
+    if (activate) return t.branchActivateConfirm(preview.rootCode, preview.changed);
+    const lines = [t.branchDeactivateConfirm(preview.rootCode, preview.changed)];
+    const skipped = preview.skipped || [];
+    if (skipped.length > 0) {
+      lines.push("", t.branchSkippedIntro(skipped.length));
+      skipped.slice(0, 10).forEach((s) => lines.push(`• ${s.code} ${s.name} — ${t.branchReason[s.reason] || s.reason}`));
+      if (skipped.length > 10) lines.push(t.branchSkippedMore(skipped.length - 10));
+    }
+    lines.push("", t.branchContinue);
+    return lines.join("\n");
+  };
 
+  const handleBranch = async (id, activate) => {
     try {
-      const response = await api.patch(`/v1/chart-of-accounts/${id}/activate`);
-      if (response.status === 200 || response.data?.success) {
-        showToast(t.successActivate);
-        loadAccounts();
-      } else {
-        showToast(response.data?.message || t.errorConn, "error");
+      const previewRes = await api.get(`/v1/chart-of-accounts/${id}/branch-preview`, { params: { activate } });
+      const preview = previewRes.data?.data;
+      if (!preview) {
+        showToast(t.errorConn, "error");
+        return;
       }
+      if (preview.changed === 0) {
+        showToast(t.branchNothing, "error");
+        return;
+      }
+      if (!window.confirm(branchConfirmText(preview, activate))) return;
+      const res = await api.patch(`/v1/chart-of-accounts/${id}/${activate ? "activate" : "deactivate"}-branch`);
+      const changed = res.data?.data?.changed ?? preview.changed;
+      showToast(activate ? t.branchActivated(changed) : t.branchDeactivated(changed));
+      loadAccounts();
     } catch (error) {
       showToast(getApiErrorMessage(error, language, t.errorConn), "error");
     }
   };
+
+  const handleActivate = (id) => handleBranch(id, true);
 
   // NEW (2026-10-23, user request): "edición in situ" for the three
   // boolean flags editable straight from the table -- requiresThirdParty,
@@ -2166,6 +2222,23 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
         <div className="hidden h-5 w-px bg-slate-200 sm:block" />
 
         <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.filterStatusLabel}</span>
+          <div className="flex gap-1">
+            <FilterChip active={statusFilter === "ALL"} onClick={() => setStatusFilter("ALL")}>
+              {t.filterAll}
+            </FilterChip>
+            <FilterChip active={statusFilter === "ACTIVE"} onClick={() => setStatusFilter("ACTIVE")}>
+              {t.filterActiveOnly}
+            </FilterChip>
+            <FilterChip active={statusFilter === "INACTIVE"} onClick={() => setStatusFilter("INACTIVE")}>
+              {t.filterInactiveOnly}
+            </FilterChip>
+          </div>
+        </div>
+
+        <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+
+        <div className="flex items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.filterRequirementsLabel}</span>
           <div className="flex gap-1">
             <FilterChip active={requireThirdPartyOnly} onClick={() => setRequireThirdPartyOnly((v) => !v)}>
@@ -2184,6 +2257,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
             onClick={() => {
               setNatureFilter("ALL");
               setAccountTypeFilter("ALL");
+              setStatusFilter("ALL");
               setRequireThirdPartyOnly(false);
               setRequireCostCenterOnly(false);
             }}
@@ -2413,7 +2487,7 @@ function ChartOfAccountsPage({ language = "es", autoOpenSiewin = false, onAutoOp
                           itemLabel={item.code}
                           active={item.active}
                           onEdit={() => openEditPanel(item)}
-                          onDeactivate={() => handleDeactivate(item.id)}
+                          onDeactivate={() => (parentCodeSet.has(item.code) ? handleBranch(item.id, false) : handleDeactivate(item.id))}
                           onActivate={() => handleActivate(item.id)}
                         />
                       </td>
