@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ShortcutsHelp from "../ui/ShortcutsHelp";
 import { currentKeyboardContext } from "../ui/keyboard";
-import logo from "../../logo/logo.png";
+import logo from "../../logo/zoru-icon.png";
 import spain from "../../logo/spain.png";
 import uk from "../../logo/uk.png";
 import translations from "../../translations";
@@ -397,7 +397,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
         {/* UI 2026-11-10: marca compacta en una fila (antes logo de 64px
             centrado + idiomas arriba). Libera ~90px de alto para el menú. */}
         <div className="mb-4 flex items-center gap-3 px-2">
-          <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg" />
+          <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5" />
           <div className="min-w-0 leading-tight">
             <p className="truncate text-sm font-bold text-white">{t.systemName}</p>
             <p className="truncate text-xs text-slate-400">{t.systemSubtitle}</p>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loginRequest, selectCompanyRequest, selectPlatformRequest } from "../services/securityService";
 import { useAuth } from "../context/AuthContext";
-import logo from "../logo/logo.png";
+import logo from "../logo/zoru-logo.png";
 import spain from "../logo/spain.png";
 import uk from "../logo/uk.png";
 import translations from "../translations";
@@ -208,7 +208,7 @@ function Login({ onLogin, language, onLanguageChange }) {
         </div>
 
         <div className="mb-6 text-center">
-          <img src={logo} alt="ZORU" className="mx-auto mb-3 h-20 w-20 object-contain" />
+          <img src={logo} alt="ZORU" className="mx-auto mb-3 h-28 w-auto object-contain" />
           <h1 className="text-2xl font-bold text-slate-800">{t.loginTitle}</h1>
           <p className="text-sm text-slate-500">{t.loginSubtitle}</p>
         </div>
