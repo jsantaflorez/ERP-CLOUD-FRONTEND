@@ -36,6 +36,7 @@ import IncompleteMovementsPage from "./IncompleteMovementsPage";
 import ValueSearchPage from "./ValueSearchPage";
 import AuditLogPage from "./AuditLogPage";
 import BillingSettingsPage from "./BillingSettingsPage";
+import SalesInvoicesPage from "./SalesInvoicesPage";
 import PostingInboxPage from "./PostingInboxPage";
 import api from "../../services/api";
 // Certificados de Retencion (2026-11-07) -- see
@@ -330,6 +331,7 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
   }, [canReadEntries]);
   const failedPostings = postingCounts?.FAILED || 0;
   const canCreateEntries = can(P.JOURNAL_ENTRY_CREATE);
+  const canReadInvoices = can(P.INVOICE_READ); // V33: por defecto solo Administrador
   const canViewReports = can(P.REPORT_VIEW);
 
   // 2026-12-05: luz roja de "Movimientos incompletos" (líneas a las que les
@@ -412,9 +414,14 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
             {t.navDashboard}
           </NavItem>
 
-          {(canReadEntries || canViewReports) && (
+          {(canReadEntries || canViewReports || canReadInvoices) && (
             <>
               <NavSectionLabel>{t.navSectionOperations}</NavSectionLabel>
+              {canReadInvoices && (
+              <NavItem active={activeView === "salesInvoices"} onClick={() => changeView("salesInvoices")}>
+                {t.navSalesInvoices}
+              </NavItem>
+              )}
               {canReadEntries && (
               <NavItem
                 active={activeView === "journalEntry"}
@@ -666,6 +673,10 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
 
         {activeView === "tax" && (
           <TaxPage language={language} />
+        )}
+
+        {activeView === "salesInvoices" && canReadInvoices && (
+          <SalesInvoicesPage language={language} />
         )}
 
         {activeView === "billingSettings" && canCompanySettings && (
