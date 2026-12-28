@@ -17,14 +17,16 @@ import { getLastCompanyId } from "../utils/lastCompany";
 // verificar la contraseña, junto con un token de pre-sesión de 5 minutos que
 // vive solo en la memoria de esta pantalla (nunca en localStorage).
 //
-// Paso 2: la lista de empresas (nombre y NIT), SIEMPRE visible aunque haya
-// una sola (decisión del usuario), con la última usada en este equipo ya
-// resaltada: ↑/↓ (Inicio/Fin) para moverse, Enter o clic para entrar, Esc o
-// "Cambiar usuario" para volver al paso 1.
+// Paso 2: la lista de empresas (nombre y NIT). Desde el 2026-12-28 (decisión
+// del usuario, reemplaza la de noviembre) quien tiene UNA sola empresa entra
+// directo, sin ver la lista; el administrador de plataforma siempre la ve.
+// La última usada en este equipo llega resaltada: ↑/↓ (Inicio/Fin) para
+// moverse, Enter o clic para entrar, Esc o "Cambiar usuario" para volver.
 function Login({ onLogin, language, onLanguageChange }) {
   const [step, setStep] = useState("credentials"); // "credentials" | "company"
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -50,6 +52,7 @@ function Login({ onLogin, language, onLanguageChange }) {
     setStep("credentials");
     setPreAuth(null);
     setPassword("");
+    setShowPassword(false);
     setError(message);
   };
 
@@ -61,21 +64,34 @@ function Login({ onLogin, language, onLanguageChange }) {
       setError(t.requiredFields || (language === "es" ? "Por favor complete todos los campos" : "Please fill in all fields"));
       return;
     }
+    // El usuario es el correo completo: avisarlo antes de gastar un intento.
+    if (!cleanUser.includes("@")) {
+      setError(t.loginEmailInvalid);
+      emailRef.current?.focus();
+      return;
+    }
     setLoading(true);
     try {
       const data = await loginRequest(cleanUser, password);
       const companies = Array.isArray(data?.companies) ? data.companies : [];
       const lastId = getLastCompanyId(data?.email || cleanUser);
       const lastIndex = companies.findIndex((c) => String(c.id) === String(lastId));
-      setPreAuth({
+      const session = {
         token: data?.preAuthToken,
         email: data?.email || cleanUser,
         fullName: data?.fullName || "",
         companies,
         // Plataforma (2026-12-07): la opción "Plataforma" va al final de la lista.
         platformAdmin: Boolean(data?.platformAdmin),
-      });
+      };
+      // Una sola empresa: entra directo (ver la nota del encabezado).
+      if (companies.length === 1 && !session.platformAdmin) {
+        await enterCompany(companies[0], session, true);
+        return;
+      }
+      setPreAuth(session);
       setHighlight(lastIndex >= 0 ? lastIndex : 0);
+      setShowPassword(false);
       setPassword(""); // ya no se necesita: el paso 2 usa el token de pre-sesión
       setStep("company");
     } catch (err) {
@@ -127,8 +143,10 @@ function Login({ onLogin, language, onLanguageChange }) {
     }
   };
 
-  const enterCompany = async (company) => {
-    if (!company || loading || !preAuth) return;
+  // `direct`: ingreso sin pasar por la lista; si falla, el mensaje se muestra
+  // en el paso 1, que es la pantalla que el usuario tiene a la vista.
+  const enterCompany = async (company, session = preAuth, direct = false) => {
+    if (!company || loading || !session) return;
     if (company.platform) {
       enterPlatform();
       return;
@@ -136,11 +154,11 @@ function Login({ onLogin, language, onLanguageChange }) {
     setError("");
     setLoading(true);
     try {
-      const data = await selectCompanyRequest(preAuth.token, company.id);
+      const data = await selectCompanyRequest(session.token, company.id);
       const roles = Array.isArray(data?.roles) ? data.roles : [];
       const mappedUser = {
         id: data?.id ?? 1, // the payload carries no numeric user id
-        username: data?.fullName || data?.email || preAuth.email,
+        username: data?.fullName || data?.email || session.email,
         roles,
         level: levelFromRoles(roles),
         active: true,
@@ -150,7 +168,7 @@ function Login({ onLogin, language, onLanguageChange }) {
         companyId: data?.companyId != null ? String(data.companyId) : String(company.id),
         companyName: company.tradeName || company.legalName,
         username: mappedUser.username,
-        email: data?.email || preAuth.email,
+        email: data?.email || session.email,
         roles,
         role: mappedUser.level,
         // B2 (2026-11-26): permisos en la empresa elegida (menús y botones).
@@ -159,7 +177,7 @@ function Login({ onLogin, language, onLanguageChange }) {
       onLogin(mappedUser);
     } catch (err) {
       const code = err.code || err.message;
-      if (code === "LOGIN_SESSION_EXPIRED") {
+      if (direct || code === "LOGIN_SESSION_EXPIRED") {
         backToCredentials(authErrorMessage(code));
       } else {
         setError(authErrorMessage(code));
@@ -220,21 +238,40 @@ function Login({ onLogin, language, onLanguageChange }) {
           // demasiado tiempo" desaparecía casi enseguida. Ahora el mensaje
           // queda hasta el siguiente intento (handleCredentials lo limpia).
           <form onSubmit={handleCredentials} className="flex flex-col gap-4">
-            <input ref={emailRef} type="text" placeholder={t.user} value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              className="rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
-            <input type="password" placeholder={t.password} value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              className="rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
-            />
-            {error && <p className="text-sm text-red-700">{error}</p>}
+            <div>
+              <label htmlFor="login-email" className="mb-1 block text-sm font-medium text-slate-700">{t.loginEmail}</label>
+              <input id="login-email" ref={emailRef} type="text" inputMode="email" placeholder={t.loginEmailPlaceholder} value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="login-password" className="mb-1 block text-sm font-medium text-slate-700">{t.password}</label>
+              <div className="relative">
+                <input id="login-password" type={showPassword ? "text" : "password"} value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  className="w-full rounded-xl border border-slate-300 py-3 pl-4 pr-20 text-sm outline-none focus:border-blue-500"
+                />
+                <button type="button" onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? t.loginHidePassword : t.loginShowPassword}
+                  className="absolute inset-y-0 right-0 rounded-r-xl px-4 text-sm font-medium text-blue-700 hover:text-blue-900">
+                  {showPassword ? t.loginHide : t.loginShow}
+                </button>
+              </div>
+            </div>
+            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             <button type="submit" disabled={loading}
               className="rounded-xl bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-60 transition-colors">
               {loading ? "..." : t.loginButton}
             </button>
+            <details className="text-sm text-slate-600">
+              <summary className="cursor-pointer text-center text-blue-700 hover:text-blue-900">{t.loginHelpTitle}</summary>
+              <ul className="mt-3 list-disc space-y-1 pl-5">
+                {t.loginHelpItems.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </details>
           </form>
         ) : (
           <div className="flex flex-col gap-3">

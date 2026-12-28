@@ -115,7 +115,7 @@ export const API_ERROR_LABELS = {
     // UserRole for, or their account is temporarily locked.
     NO_ACCESS_TO_COMPANY: "No tienes acceso a la empresa seleccionada.",
     ACCOUNT_LOCKED: "Tu cuenta está bloqueada temporalmente por varios intentos fallidos. Inténtalo de nuevo en 15 minutos.",
-    INVALID_CREDENTIALS: "Usuario o contraseña incorrectos.",
+    INVALID_CREDENTIALS: "Correo o contraseña incorrectos.",
     // B1 (2026-11-25): login en dos pasos.
     NO_ACTIVE_COMPANIES: "Tu usuario no tiene empresas activas. Contacta al administrador de tu empresa.",
     LOGIN_SESSION_EXPIRED: "Pasó demasiado tiempo para elegir la empresa. Ingresa de nuevo tu contraseña.",
@@ -282,7 +282,7 @@ export const API_ERROR_LABELS = {
     NEXT_YEAR_MUST_BE_OPEN_BEFORE_REOPEN: "Can't reopen this year because the following year is still closed. Reopen the following year first.",
     NO_ACCESS_TO_COMPANY: "You don't have access to the selected company.",
     ACCOUNT_LOCKED: "Your account is temporarily locked after several failed attempts. Try again in 15 minutes.",
-    INVALID_CREDENTIALS: "Incorrect username or password.",
+    INVALID_CREDENTIALS: "Incorrect email or password.",
     NO_ACTIVE_COMPANIES: "Your user has no active companies. Contact your company's administrator.",
     LOGIN_SESSION_EXPIRED: "Too much time passed to choose the company. Enter your password again.",
     NETWORK_ERROR: "Could not reach the server. Check your connection and try again.",
