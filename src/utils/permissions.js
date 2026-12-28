@@ -30,6 +30,8 @@ export const P = {
   USER_ADMIN: "USER_ADMIN",
   AUDIT_VIEW: "AUDIT_VIEW", // V18 (bitácora): solo Administrador
   THIRD_PARTY_CREATE: "THIRD_PARTY_CREATE", // V24: crear terceros sin editarlos
+  INVOICE_READ: "INVOICE_READ", // V33 (facturación electrónica): ver facturas; por defecto solo Administrador
+  INVOICE_ISSUE: "INVOICE_ISSUE", // V33: crear, emitir y enviar facturas; por defecto solo Administrador
   PLATFORM_ADMIN: "PLATFORM_ADMIN", // V26: marca global de plataforma (alta de empresas), fuera de los perfiles
 };
 

@@ -35,6 +35,7 @@ import TaxDetailPage from "./TaxDetailPage";
 import IncompleteMovementsPage from "./IncompleteMovementsPage";
 import ValueSearchPage from "./ValueSearchPage";
 import AuditLogPage from "./AuditLogPage";
+import BillingSettingsPage from "./BillingSettingsPage";
 import PostingInboxPage from "./PostingInboxPage";
 import api from "../../services/api";
 // Certificados de Retencion (2026-11-07) -- see
@@ -532,6 +533,9 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
               <NavItem active={activeView === "companySettings"} onClick={() => changeView("companySettings")}>
                 {t.navCompanySettings}
               </NavItem>
+              <NavItem active={activeView === "billingSettings"} onClick={() => changeView("billingSettings")}>
+                {t.navBillingSettings}
+              </NavItem>
               </>
               )}
               {canImports && (
@@ -662,6 +666,10 @@ function Dashboard({ user, onLogout, language, onLanguageChange }) {
 
         {activeView === "tax" && (
           <TaxPage language={language} />
+        )}
+
+        {activeView === "billingSettings" && canCompanySettings && (
+          <BillingSettingsPage language={language} />
         )}
 
         {activeView === "thirdParties" && (

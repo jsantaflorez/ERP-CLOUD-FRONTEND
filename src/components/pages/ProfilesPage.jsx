@@ -29,6 +29,7 @@ const GROUPS = [
   { key: "catalogs", codes: ["MASTER_DATA_READ", "MASTER_DATA_EDIT", "THIRD_PARTY_CREATE", "DOCUMENT_TYPE_RESET"] },
   { key: "reports", codes: ["REPORT_VIEW"] },
   { key: "admin", codes: ["IMPORT_RUN", "COMPANY_SETTINGS", "USER_ADMIN", "AUDIT_VIEW"] },
+  { key: "billing", codes: ["INVOICE_READ", "INVOICE_ISSUE"] },
 ];
 
 const TEXT = {
@@ -62,7 +63,7 @@ const TEXT = {
     errorConn: "Error de conexión con el servidor.",
     groups: {
       entries: "Comprobantes", periods: "Períodos", chart: "Plan de cuentas", catalogs: "Catálogos",
-      reports: "Reportes", admin: "Administración", other: "Otros",
+      reports: "Reportes", admin: "Administración", billing: "Facturación electrónica", other: "Otros",
     },
     perm: {
       JOURNAL_ENTRY_READ: "Consultar comprobantes",
@@ -84,6 +85,8 @@ const TEXT = {
       COMPANY_SETTINGS: "Configurar la empresa",
       USER_ADMIN: "Administrar usuarios y perfiles",
       AUDIT_VIEW: "Ver la bitácora",
+      INVOICE_READ: "Consultar facturas de venta",
+      INVOICE_ISSUE: "Crear, emitir y enviar facturas a la DIAN",
     },
   },
   en: {
@@ -116,7 +119,7 @@ const TEXT = {
     errorConn: "Server connection error.",
     groups: {
       entries: "Journal entries", periods: "Periods", chart: "Chart of accounts", catalogs: "Catalogs",
-      reports: "Reports", admin: "Administration", other: "Other",
+      reports: "Reports", admin: "Administration", billing: "Electronic invoicing", other: "Other",
     },
     perm: {
       JOURNAL_ENTRY_READ: "View journal entries",
@@ -138,6 +141,8 @@ const TEXT = {
       COMPANY_SETTINGS: "Company settings",
       USER_ADMIN: "Manage users and profiles",
       AUDIT_VIEW: "View the audit log",
+      INVOICE_READ: "View sales invoices",
+      INVOICE_ISSUE: "Create, issue and send invoices to the DIAN",
     },
   },
 };
