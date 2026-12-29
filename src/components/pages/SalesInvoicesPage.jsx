@@ -341,7 +341,7 @@ function SalesInvoicesPage({ language = "es" }) {
                   <div className="flex flex-wrap gap-1">
                     {canIssue && d.status === "DRAFT" && <Button size="xs" disabled={busy} onClick={() => issue(d)}>{t.issue}</Button>}
                     {canIssue && d.status === "ISSUED" && !d.signed && <Button size="xs" disabled={busy} onClick={() => sign(d)}>{t.sign}</Button>}
-                    {canIssue && d.signed && ["ISSUED", "REJECTED"].includes(d.status) && <Button size="xs" disabled={busy} onClick={() => send(d)}>{t.send}</Button>}
+                    {canIssue && d.signed && ["ISSUED", "SENT", "REJECTED"].includes(d.status) && <Button size="xs" disabled={busy} onClick={() => send(d)}>{t.send}</Button>}
                     {canIssue && d.status === "SENT" && <Button size="xs" variant="secondary" disabled={busy} onClick={() => check(d)}>{t.check}</Button>}
                     <Button size="xs" variant="ghost" onClick={() => openPdf(d)}>{t.pdf}</Button>
                     {d.status !== "DRAFT" && <Button size="xs" variant="ghost" onClick={() => showHistory(d.id)}>{t.history}</Button>}

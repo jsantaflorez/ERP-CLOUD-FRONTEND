@@ -40,6 +40,7 @@ const TEXT = {
     softwareId: "Identificador del software (Software ID)",
     softwareIdHint: "Portal de habilitación DIAN → listado de software → columna Id.",
     testSetId: "TestSetId (solo habilitación)",
+    testSetIdHint: "Con TestSetId los envíos cuentan para el set de pruebas. Cuando el set ya esté aceptado, déjelo vacío: cada factura se valida sola en habilitación.",
     taxLevels: "Responsabilidades fiscales del emisor (RUT casilla 53)",
     senderEmail: "Correo de envío de facturas",
     save: "Guardar",
@@ -101,6 +102,7 @@ const TEXT = {
     softwareId: "Software ID",
     softwareIdHint: "DIAN habilitación portal → software list → Id column.",
     testSetId: "TestSetId (testing only)",
+    testSetIdHint: "With a TestSetId, sends count for the test set. Once the set is accepted, leave it empty: each invoice is validated on its own in habilitación.",
     taxLevels: "Issuer fiscal responsibilities (RUT box 53)",
     senderEmail: "Invoice sender e-mail",
     save: "Save",
@@ -340,6 +342,7 @@ function BillingSettingsPage({ language = "es" }) {
           <label className="flex flex-col gap-1">
             <span className={labelClass}>{t.testSetId}</span>
             <input className={inputClass()} value={form.testSetId} onChange={(e) => setForm({ ...form, testSetId: e.target.value })} />
+            <span className={hintClass}>{t.testSetIdHint}</span>
           </label>
           <label className="flex flex-col gap-1">
             <span className={labelClass}>{t.senderEmail}</span>
@@ -387,7 +390,12 @@ function BillingSettingsPage({ language = "es" }) {
         <div className="mt-2 flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
             <span className={labelClass}>{t.certFile}</span>
-            <input type="file" accept=".p12,.pfx" onChange={(e) => setCertFile(e.target.files?.[0] || null)} />
+            <input
+              type="file"
+              accept=".p12,.pfx"
+              onChange={(e) => setCertFile(e.target.files?.[0] || null)}
+              className="cursor-pointer text-sm text-slate-700 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-blue-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-blue-700 file:underline hover:file:bg-blue-50 hover:file:border-blue-500"
+            />
           </label>
           <label className="flex flex-col gap-1">
             <span className={labelClass}>{t.certPassword}</span>
