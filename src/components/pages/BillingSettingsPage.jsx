@@ -74,6 +74,7 @@ const TEXT = {
     validFrom: "Vigente desde",
     validUntil: "Vigente hasta",
     technicalKey: "Clave técnica",
+    techKeyNotApplicable: "No aplica (nota)",
     techKeyConfigured: "Configurada",
     techKeyMissing: "Falta",
     techKeySave: "Guardar clave",
@@ -136,6 +137,7 @@ const TEXT = {
     validFrom: "Valid from",
     validUntil: "Valid until",
     technicalKey: "Technical key",
+    techKeyNotApplicable: "Not applicable (note)",
     techKeyConfigured: "Configured",
     techKeyMissing: "Missing",
     techKeySave: "Save key",
@@ -441,7 +443,7 @@ function BillingSettingsPage({ language = "es" }) {
               {resolutions.map((r) => (
                 <tr key={r.id} className={table.row}>
                   <td className={table.td}>{t.kinds[r.docKind] || r.docKind}</td>
-                  <td className={table.td}>{r.resolutionNumber}</td>
+                  <td className={table.td}>{r.resolutionNumber || "—"}</td>
                   <td className={table.td}>{r.prefix || "—"}</td>
                   <td className={table.tdNum}>{r.rangeFrom}</td>
                   <td className={table.tdNum}>{r.rangeTo}</td>
@@ -453,7 +455,9 @@ function BillingSettingsPage({ language = "es" }) {
                     </StatusBadge>
                   </td>
                   <td className={table.td}>
-                    {r.technicalKeyConfigured ? (
+                    {r.docKind !== "FV" ? (
+                      <span className={hintClass}>{t.techKeyNotApplicable}</span>
+                    ) : r.technicalKeyConfigured ? (
                       <StatusBadge tone="success">{t.techKeyConfigured}</StatusBadge>
                     ) : (
                       <div className="flex items-center gap-1">
@@ -514,7 +518,7 @@ function BillingSettingsPage({ language = "es" }) {
         </div>
         <div className="mt-3">
           <Button
-            disabled={busy || !newRes.resolutionNumber || !newRes.rangeFrom || !newRes.rangeTo || !newRes.validFrom || !newRes.validTo}
+            disabled={busy || (newRes.docKind === "FV" && !newRes.resolutionNumber) || !newRes.rangeFrom || !newRes.rangeTo || !newRes.validFrom || !newRes.validTo}
             onClick={addResolution}
           >
             {t.addResolution}
