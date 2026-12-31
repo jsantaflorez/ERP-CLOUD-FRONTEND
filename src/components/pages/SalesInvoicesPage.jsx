@@ -66,6 +66,21 @@ const TEXT = {
     loading: "Cargando...",
     cufe: "CUFE",
     noIva: "Sin impuesto",
+    kind: "Tipo",
+    kinds: { FV: "Factura", NC: "Nota crédito", ND: "Nota débito" },
+    creditNote: "Nota crédito",
+    debitNote: "Nota débito",
+    noteOf: (kind, number) => `${kind} de la factura ${number}`,
+    concept: "Concepto de corrección",
+    chooseConcept: "Seleccione…",
+    concepts: {
+      NC: { 1: "Devolución parcial de los bienes y/o no aceptación parcial del servicio", 2: "Anulación de la factura (saldo completo)",
+        3: "Rebaja o descuento parcial o total", 4: "Ajuste de precio", 5: "Descuento comercial por pronto pago", 6: "Descuento comercial por volumen de ventas" },
+      ND: { 1: "Intereses", 2: "Gastos por cobrar", 3: "Cambio del valor", 4: "Otros" },
+    },
+    noteHint: "Ajuste las líneas a lo que corrige la nota. Las notas no llevan descuento por línea: registre el valor neto.",
+    refersTo: "Factura",
+    cude: "CUDE",
   },
   en: {
     title: "Sales invoices",
@@ -115,6 +130,21 @@ const TEXT = {
     loading: "Loading...",
     cufe: "CUFE",
     noIva: "No tax",
+    kind: "Type",
+    kinds: { FV: "Invoice", NC: "Credit note", ND: "Debit note" },
+    creditNote: "Credit note",
+    debitNote: "Debit note",
+    noteOf: (kind, number) => `${kind} for invoice ${number}`,
+    concept: "Correction concept",
+    chooseConcept: "Select…",
+    concepts: {
+      NC: { 1: "Partial return of goods / partial non-acceptance of the service", 2: "Invoice annulment (full balance)",
+        3: "Partial or total rebate or discount", 4: "Price adjustment", 5: "Prompt payment discount", 6: "Volume discount" },
+      ND: { 1: "Interest", 2: "Expenses to collect", 3: "Change of value", 4: "Other" },
+    },
+    noteHint: "Adjust the lines to what the note corrects. Notes have no line discounts: enter the net amount.",
+    refersTo: "Invoice",
+    cude: "CUDE",
   },
 };
 
@@ -176,14 +206,48 @@ function SalesInvoicesPage({ language = "es" }) {
 
   const openNew = () => {
     setCustomer(null);
-    setEditing({ customerId: null, paymentForm: "1", dueDate: "", notes: "", lines: [{ ...EMPTY_LINE }] });
+    setEditing({ kind: "FV", customerId: null, paymentForm: "1", dueDate: "", notes: "", lines: [{ ...EMPTY_LINE }] });
+  };
+
+  // Nota crédito / débito: parte de las líneas de la factura aceptada; el cliente es el de la factura.
+  const openNote = async (invoice, kind) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.get(`/v1/sales-documents/${invoice.id}/lines`);
+      const lines = (res.data.data || []).map((l) => ({
+        description: l.description || "",
+        quantity: String(l.quantity ?? "1"),
+        // Valor neto por unidad (las notas no llevan descuento por línea).
+        unitPrice: String(Number(l.quantity) > 0 ? Number(l.lineExtensionAmount) / Number(l.quantity) : l.unitPrice),
+        discountAmount: "",
+        taxId: l.taxIds && l.taxIds.length ? String(l.taxIds[0]) : "",
+      }));
+      setCustomer(null);
+      setEditing({
+        kind,
+        referencedDocumentId: invoice.id,
+        referenceNumber: `${invoice.prefix || ""}${invoice.number}`,
+        correctionConceptCode: "",
+        customerId: invoice.customerId,
+        paymentForm: invoice.paymentForm || "1",
+        dueDate: "",
+        notes: "",
+        lines: lines.length ? lines : [{ ...EMPTY_LINE }],
+      });
+    } catch (e) {
+      setError(getApiErrorMessage(e, language));
+    }
   };
 
   const setLine = (i, patch) => setEditing((f) => ({ ...f, lines: f.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
 
   const saveDraft = () => run(async () => {
+    const isNote = editing.kind !== "FV";
     await api.post("/v1/sales-documents", {
-      kind: "FV",
+      kind: editing.kind,
+      referencedDocumentId: isNote ? editing.referencedDocumentId : null,
+      correctionConceptCode: isNote ? editing.correctionConceptCode : null,
       customerId: editing.customerId,
       paymentForm: editing.paymentForm,
       dueDate: editing.paymentForm === "2" ? editing.dueDate || null : null,
@@ -192,7 +256,7 @@ function SalesInvoicesPage({ language = "es" }) {
         description: l.description,
         quantity: Number(l.quantity),
         unitPrice: Number(l.unitPrice),
-        discountAmount: l.discountAmount ? Number(l.discountAmount) : 0,
+        discountAmount: !isNote && l.discountAmount ? Number(l.discountAmount) : 0,
         taxIds: l.taxId ? [Number(l.taxId)] : [],
       })),
     });
@@ -225,7 +289,9 @@ function SalesInvoicesPage({ language = "es" }) {
 
   const draftReady = editing && editing.customerId && editing.lines.length > 0
     && editing.lines.every((l) => l.description.trim() && Number(l.quantity) > 0 && l.unitPrice !== "")
-    && (editing.paymentForm === "1" || editing.dueDate);
+    && (editing.paymentForm === "1" || editing.dueDate)
+    && (editing.kind === "FV" || editing.correctionConceptCode);
+  const editingNote = editing && editing.kind !== "FV";
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -239,18 +305,37 @@ function SalesInvoicesPage({ language = "es" }) {
 
       {editing && (
         <section className={`${card} p-4`}>
+          {editingNote && (
+            <>
+              <h2 className="mb-1 text-sm font-bold text-slate-800">{t.noteOf(t.kinds[editing.kind], editing.referenceNumber)}</h2>
+              <p className={`${hintClass} mb-3`}>{t.noteHint}</p>
+            </>
+          )}
           <div className="grid gap-3 md:grid-cols-4">
-            <label className="flex flex-col gap-1 md:col-span-2">
-              <span className={labelClass}>{t.customer}</span>
-              <CatalogComboBox
-                kind="thirdParty"
-                language={language}
-                value={editing.customerId}
-                selectedRecord={customer}
-                onChange={(id, record) => { setCustomer(record); setEditing((f) => ({ ...f, customerId: id })); }}
-                className="relative"
-              />
-            </label>
+            {editingNote ? (
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className={labelClass}>{t.concept}</span>
+                <select className={inputClass()} value={editing.correctionConceptCode}
+                        onChange={(e) => setEditing({ ...editing, correctionConceptCode: e.target.value })}>
+                  <option value="">{t.chooseConcept}</option>
+                  {Object.entries(t.concepts[editing.kind]).map(([code, label]) => (
+                    <option key={code} value={code}>{code} — {label}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className={labelClass}>{t.customer}</span>
+                <CatalogComboBox
+                  kind="thirdParty"
+                  language={language}
+                  value={editing.customerId}
+                  selectedRecord={customer}
+                  onChange={(id, record) => { setCustomer(record); setEditing((f) => ({ ...f, customerId: id })); }}
+                  className="relative"
+                />
+              </label>
+            )}
             <label className="flex flex-col gap-1">
               <span className={labelClass}>{t.paymentForm}</span>
               <select className={inputClass()} value={editing.paymentForm} onChange={(e) => setEditing({ ...editing, paymentForm: e.target.value })}>
@@ -289,7 +374,7 @@ function SalesInvoicesPage({ language = "es" }) {
                     <td className={table.td}><input className={inputClass()} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
                     <td className={table.td}><input type="number" min="0" step="any" className={`${inputClass()} w-24 text-right`} value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
                     <td className={table.td}><input type="number" min="0" step="any" className={`${inputClass()} w-36 text-right`} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: e.target.value })} /></td>
-                    <td className={table.td}><input type="number" min="0" step="any" className={`${inputClass()} w-28 text-right`} value={l.discountAmount} onChange={(e) => setLine(i, { discountAmount: e.target.value })} /></td>
+                    <td className={table.td}><input type="number" min="0" step="any" disabled={editingNote} className={`${inputClass()} w-28 text-right`} value={editingNote ? "" : l.discountAmount} onChange={(e) => setLine(i, { discountAmount: e.target.value })} /></td>
                     <td className={table.td}>
                       <select className={inputClass()} value={l.taxId} onChange={(e) => setLine(i, { taxId: e.target.value })}>
                         <option value="">{t.noIva}</option>
@@ -319,6 +404,7 @@ function SalesInvoicesPage({ language = "es" }) {
           <thead className={table.thead}>
             <tr>
               <th className={table.th}>{t.number}</th>
+              <th className={table.th}>{t.kind}</th>
               <th className={table.th}>{t.date}</th>
               <th className={table.thNum}>{t.total}</th>
               <th className={table.th}>{t.status}</th>
@@ -326,13 +412,20 @@ function SalesInvoicesPage({ language = "es" }) {
             </tr>
           </thead>
           <tbody className={table.tbody}>
-            {loading && <tr><td colSpan={5} className={table.empty}>{t.loading}</td></tr>}
-            {!loading && docs.length === 0 && <tr><td colSpan={5} className={table.empty}>{t.none}</td></tr>}
+            {loading && <tr><td colSpan={6} className={table.empty}>{t.loading}</td></tr>}
+            {!loading && docs.length === 0 && <tr><td colSpan={6} className={table.empty}>{t.none}</td></tr>}
             {docs.map((d) => (
               <tr key={d.id} className={table.row}>
                 <td className={table.td}>
                   {d.number ? `${d.prefix || ""}${d.number}` : <span className={hintClass}>{t.draft} #{d.id}</span>}
-                  {d.cufeCude && <div className="max-w-xs truncate font-mono text-[10px] text-slate-500" title={d.cufeCude}>{t.cufe} {d.cufeCude}</div>}
+                  {d.cufeCude && <div className="max-w-xs truncate font-mono text-[10px] text-slate-500" title={d.cufeCude}>{d.kind === "FV" ? t.cufe : t.cude} {d.cufeCude}</div>}
+                </td>
+                <td className={table.td}>
+                  {t.kinds[d.kind] || d.kind}
+                  {d.referencedDocumentId && (() => {
+                    const ref = docs.find((x) => x.id === d.referencedDocumentId);
+                    return ref ? <div className={hintClass}>{t.refersTo} {ref.prefix || ""}{ref.number}</div> : null;
+                  })()}
                 </td>
                 <td className={table.td}>{d.issueAt ? String(d.issueAt).slice(0, 10) : ""}</td>
                 <td className={table.tdNum}>{money(d.payableAmount)}</td>
@@ -345,6 +438,12 @@ function SalesInvoicesPage({ language = "es" }) {
                     {canIssue && d.status === "SENT" && <Button size="xs" variant="secondary" disabled={busy} onClick={() => check(d)}>{t.check}</Button>}
                     <Button size="xs" variant="ghost" onClick={() => openPdf(d)}>{t.pdf}</Button>
                     {d.status !== "DRAFT" && <Button size="xs" variant="ghost" onClick={() => showHistory(d.id)}>{t.history}</Button>}
+                    {canIssue && !editing && d.kind === "FV" && d.status === "ACCEPTED" && (
+                      <>
+                        <Button size="xs" variant="secondary" disabled={busy} onClick={() => openNote(d, "NC")}>{t.creditNote}</Button>
+                        <Button size="xs" variant="secondary" disabled={busy} onClick={() => openNote(d, "ND")}>{t.debitNote}</Button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
