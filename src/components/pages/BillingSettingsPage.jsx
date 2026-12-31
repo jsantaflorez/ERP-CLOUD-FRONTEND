@@ -4,6 +4,7 @@ import AppHeader from "../common/AppHeader";
 import Button from "../ui/Button";
 import Alert from "../ui/Alert";
 import StatusBadge from "../ui/StatusBadge";
+import TestSetPanel from "./TestSetPanel";
 import { card, hintClass, inputClass, labelClass, table } from "../ui/tokens";
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -520,6 +521,10 @@ function BillingSettingsPage({ language = "es" }) {
           </Button>
         </div>
       </Section>
+
+      {view?.invoicingEnabled && view?.environment === "HABILITACION" && view?.testSetId && (
+        <TestSetPanel key={view.testSetId} language={language} />
+      )}
     </div>
   );
 }
